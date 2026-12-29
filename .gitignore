@@ -1,0 +1,4 @@
+worldforge-data.json
+worldforge-data.json.tmp
+node_modules/
+.env
