@@ -18,6 +18,7 @@ function box(x,y,z,w,h,d,col){const a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],c=[x+w/2
 // Visual Remake: clipped corners and bevelled edges, batched into the existing meshes.
 function bevel(x,y,z,w,h,d,col,b=.035){
  b=Math.min(b,w*.22,h*.23,d*.22);
+ if(b<.008||(coarseDevice&&b<.015)){box(x,y,z,w,h,d,col);return;}
  const ring=(yy,ww,dd,cut)=>[[-ww/2+cut,-dd/2],[ww/2-cut,-dd/2],[ww/2,-dd/2+cut],[ww/2,dd/2-cut],[ww/2-cut,dd/2],[-ww/2+cut,dd/2],[-ww/2,dd/2-cut],[-ww/2,-dd/2+cut]].map(([a,c])=>[x+a,yy,z+c]);
  const rings=[ring(y,w-b*2,d-b*2,b*.45),ring(y+b,w,d,b),ring(y+h-b,w,d,b),ring(y+h,w-b*2,d-b*2,b*.45)];
  for(let j=0;j<3;j++)for(let i=0;i<8;i++){const k=(i+1)%8;quad(rings[j][k],rings[j][i],rings[j+1][i],rings[j+1][k],col);}
@@ -26,7 +27,7 @@ function bevel(x,y,z,w,h,d,col,b=.035){
 function limb(a,b,r1,r2,col,n=8){
  const axis=norm(sub(b,a)),u=norm(cross(axis,Math.abs(axis[1])>.9?[1,0,0]:[0,1,0])),v=cross(axis,u);
  const p=(c,r,i)=>add(c,add(mul(u,r*Math.cos(i*2*Math.PI/n)),mul(v,r*Math.sin(i*2*Math.PI/n))));
- for(let i=0;i<n;i++){let j=i+1;quad(p(a,r1,j),p(a,r1,i),p(b,r2,i),p(b,r2,j),col);tri(b,p(b,r2,j),p(b,r2,i),col);}
+ for(let i=0;i<n;i++){let j=i+1;quad(p(a,r1,i),p(a,r1,j),p(b,r2,j),p(b,r2,i),col);tri(b,p(b,r2,i),p(b,r2,j),col);}
 }
 function cone(x,y,z,r,h,col,n=10,rt=0){for(let i=0;i<n;i++){let a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n,p=[x+r*Math.cos(a),y,z+r*Math.sin(a)],q=[x+r*Math.cos(b),y,z+r*Math.sin(b)],t=[x+rt*Math.cos(a),y+h,z+rt*Math.sin(a)],s=[x+rt*Math.cos(b),y+h,z+rt*Math.sin(b)];quad(p,t,s,q,col);tri([x,y+h,z],s,t,col);}}
 let dynamicDetail=false;const coarseDevice=!!window.matchMedia?.('(pointer:coarse)').matches;
@@ -95,7 +96,7 @@ function fence(x,y,z){
  for(const h of [.21,.45])bevel(x,y+h,z,.69,.11,.09,'c28c57',.018);
 }
 function portal(x,y,z){
-  box(x,y,z,.98,.14,.58,'9ca5b3');
+  bevel(x,y,z,.98,.14,.58,'8294a8',.035);bevel(x,y+.10,z,.90,.065,.51,'b9c9d4',.015);
   const cy=y+.85,cz=z,outer=.51,inner=.36;
   for(let i=0;i<16;i++){
     const a=i*Math.PI/8+.025,b=(i+1)*Math.PI/8-.025;
@@ -104,7 +105,7 @@ function portal(x,y,z){
     quad(p(outer,b,-.13),p(outer,a,-.13),p(inner,a,-.13),p(inner,b,-.13),'718197');
     quad(p(outer,a,-.13),p(outer,b,-.13),p(outer,b,.13),p(outer,a,.13),'8390a7');
     quad(p(inner,b,-.13),p(inner,a,-.13),p(inner,a,.13),p(inner,b,.13),'5e82a8');
-    if(i%4===0)ball(x+Math.cos((a+b)/2)*.44,cy+Math.sin((a+b)/2)*.44,z+.155,.055,.055,.024,'65eaff',8,5);
+    if(i%4===0){const xx=x+Math.cos((a+b)/2)*.44,yy=cy+Math.sin((a+b)/2)*.44;ball(xx,yy,z+.15,.073,.073,.03,'ccab63',8,5);ball(xx,yy,z+.18,.043,.043,.023,'65eaff',8,5);}
     tri([x,cy,z+.02],p(inner-.014,a,.02),p(inner-.014,b,.02),i%2?'27c1ed':'55e5f7',true);
   }
   box(x-.40,y+.12,z,.18,.48,.35,'a0a9ba');box(x+.40,y+.12,z,.18,.48,.35,'a0a9ba');
@@ -233,7 +234,7 @@ function environmentProp(t,x,y,z){
  case'ruin':for(let i=0;i<2;i++){let xx=x+(i? .30:-.30);bevel(xx,y-.19,z,.32,.28,.54,'9da6ac');for(let j=0;j<(i?3:5);j++){bevel(xx+(j%2?.02:-.02),y+.09+j*.24,z,.27,.225,.36,['a5b1b8','bac4c8','94a1ab'][j%3]);if(j%2===0)ball(xx-.08,y+.28+j*.24,z+.18,.10,.035,.07,'6b9c5c',8,4);}}bevel(x-.12,y+1.31,z,.45,.17,.42,'b8c5c9');break;
  }
 }
-function renderObj(t,x,z,y){switch(t.obj){case'bush':case'mushroom':case'barrel':case'lantern':case'stall':case'ruin':environmentProp(t.obj,x,y,z);break;case'tree':tree(x,y,z);break;case'pine':tree(x,y,z,true);break;case'rock':rock(x,y,z);break;case'block':bevel(x,y,z,.94,.88,.94,'879bb0',.075);bevel(x,y+.76,z,.90,.12,.90,'b9c9d6',.035);for(const a of [-1,1]){bevel(x+a*.35,y+.10,z+.465,.12,.52,.025,'aebdcc',.008);}break;case'house':house(x,y,z);break;case'bridge':bridge(x,y,z);break;case'fence':fence(x,y,z);break;case'portal':portal(x,y,z);break;case'goal':flag(x,y,z,'f66658');break;case'checkpoint':flag(x,y,z,'79d5fa');break;case'spikes':box(x,y,z,.8,.07,.8,'747988');for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)cone(x+i*.23,y+.07,z+j*.23,.085,.29,'dbdce2',5);break;case'switch':disk(x,y+.025,z,.35,'415a75');disk(x,y+.04,z,.25,channels.has(t.channel||1)?'76efb0':channelColor(t.channel));break;case'gate':if(mode==='build'||!gateOpen(t)){box(x-.42,y,z,.13,1.5,.75,'876846');box(x+.42,y,z,.13,1.5,.75,'876846');box(x,y+1.4,z,.95,.15,.75,'d2a664');for(let i=-2;i<=2;i++)box(x+i*.16,y,z,.065,1.4,.15,channelColor(t.channel));}break;case'flower':for(let i=0;i<4;i++){const a=i*2.1,xx=x+Math.sin(a)*.26,zz=z+Math.cos(a)*.26;box(xx,y,zz,.025,.20,.025,'43864c');for(let k=0;k<5;k++){const a=k*Math.PI*2/5;ball(xx+Math.cos(a)*.062,y+.22,zz+Math.sin(a)*.062,.056,.031,.056,i%2?'fff3dc':'e7a9ef',6,4);}ball(xx,y+.244,zz,.047,.03,.047,'ffd95e',7,4);}break;case'torch':bevel(x,y,z,.13,.74,.13,'8f603d',.02);cone(x,y+.66,z,.105,.17,'505967',10,.17);cone(x,y+.81,z,.17,.055,'c99a53',10,.17);ball(x,y+.93,z,.12,.17,.11,'ef8d36',9,6);ball(x,y+.91,z+.035,.07,.12,.07,'ffdf7b',8,5);break;case'arch':for(const a of [-1,1]){bevel(x+a*.32,y,z,.27,.15,.42,'74889c',.035);for(let i=0;i<4;i++)bevel(x+a*.32,y+.15+i*.245,z,.22,.235,.34,i%2?'a4b3bd':'b9c7ce',.025);}bevel(x,y+1.13,z,.91,.22,.40,'c7d4da',.045);bevel(x,y+1.17,z+.21,.16,.15,.035,'e7b961',.015);break;case'chest':case'loot':break;case'spring':disk(x,y+.04,z,.42,'53739a');cone(x,y+.04,z,.27,.15,'7bc5ff',8,.23);disk(x,y+.20,z,.24,'d3fcff');break;}}
+function renderObj(t,x,z,y){switch(t.obj){case'bush':case'mushroom':case'barrel':case'lantern':case'stall':case'ruin':environmentProp(t.obj,x,y,z);break;case'tree':tree(x,y,z);break;case'pine':tree(x,y,z,true);break;case'rock':rock(x,y,z);break;case'block':bevel(x,y,z,.94,.88,.94,'879bb0',.075);bevel(x,y+.76,z,.90,.12,.90,'b9c9d6',.035);for(const a of [-1,1]){bevel(x+a*.35,y+.10,z+.465,.12,.52,.025,'aebdcc',.008);}break;case'house':house(x,y,z);break;case'bridge':bridge(x,y,z);break;case'fence':fence(x,y,z);break;case'portal':portal(x,y,z);break;case'goal':flag(x,y,z,'f66658');break;case'checkpoint':flag(x,y,z,'79d5fa');break;case'spikes':box(x,y,z,.8,.07,.8,'747988');for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)cone(x+i*.23,y+.07,z+j*.23,.085,.29,'dbdce2',5);break;case'switch':cone(x,y,z,.35,.055,'465c75',12,.33);cone(x,y+.055,z,.25,.045,channels.has(t.channel||1)?'76efb0':channelColor(t.channel),12,.23);break;case'gate':if(mode==='build'||!gateOpen(t)){box(x-.42,y,z,.13,1.5,.75,'876846');box(x+.42,y,z,.13,1.5,.75,'876846');box(x,y+1.4,z,.95,.15,.75,'d2a664');for(let i=-2;i<=2;i++)box(x+i*.16,y,z,.065,1.4,.15,channelColor(t.channel));}break;case'flower':for(let i=0;i<4;i++){const a=i*2.1,xx=x+Math.sin(a)*.26,zz=z+Math.cos(a)*.26;box(xx,y,zz,.025,.20,.025,'43864c');for(let k=0;k<5;k++){const a=k*Math.PI*2/5;ball(xx+Math.cos(a)*.062,y+.22,zz+Math.sin(a)*.062,.056,.031,.056,i%2?'fff3dc':'e7a9ef',6,4);}ball(xx,y+.244,zz,.047,.03,.047,'ffd95e',7,4);}break;case'torch':bevel(x,y,z,.13,.74,.13,'8f603d',.02);cone(x,y+.66,z,.105,.17,'505967',10,.17);cone(x,y+.81,z,.17,.055,'c99a53',10,.17);ball(x,y+.93,z,.12,.17,.11,'ef8d36',9,6);ball(x,y+.91,z+.035,.07,.12,.07,'ffdf7b',8,5);break;case'arch':for(const a of [-1,1]){bevel(x+a*.32,y,z,.27,.15,.42,'74889c',.035);for(let i=0;i<4;i++)bevel(x+a*.32,y+.15+i*.245,z,.22,.235,.34,i%2?'a4b3bd':'b9c7ce',.025);}bevel(x,y+1.13,z,.91,.22,.40,'c7d4da',.045);bevel(x,y+1.17,z+.21,.16,.15,.035,'e7b961',.015);break;case'chest':case'loot':break;case'spring':cone(x,y,z,.42,.09,'526b86',12,.40);cone(x,y+.09,z,.27,.12,'83cce6',10,.23);cone(x,y+.20,z,.29,.045,'d5e6ed',12,.26);disk(x,y+.247,z,.21,'70def4');for(let i=0;i<4;i++){const a=i*Math.PI/2;ball(x+Math.cos(a)*.33,y+.09,z+Math.sin(a)*.33,.034,.028,.034,'dfbd72',6,4);}break;}}
 // Exactly one horizontal surface per cell. Sidewalls exist only where the neighbour is lower.
 // Heightfield meshes replace all individual terrain boxes.
 let flatGround=null;
@@ -270,8 +271,8 @@ function drawMoving(o,x,y,z,now,preview=false){if(o.obj==='chest'){const open=!p
   bevel(x,y+.08,z,.51,.46,.43,col,.07);bevel(x,y+.40,z,.43,.32,.38,'a4b4c7',.065);bevel(x,y+.22,z+.225,.23,.20,.045,'4d627e',.035);ball(x,y+.32,z+.253,.07,.08,.033,'72e7f2',8,5);
   for(const a of [-1,1]){bevel(x+a*.27,y+.18+pulse,z+.03,.24,.31,.26,col,.045);bevel(x+a*.16,y,z,.22,.14,.27,'53657f',.035);bevel(x+a*.09,y+.56,z+.19,.065,.045,.025,'f4cf74',.009);}
  }else if(cfg.type==='hunter'){
-  ball(x,y+.24+bob,z,.24,.21,.23,col,10,6);ball(x,y+.47+bob,z+.07,.19,.18,.18,col,10,6);
-  for(const a of [-1,1]){cone(x+a*.12,y+.53+bob,z,.085,.19,'7ed0a1',5);ball(x+a*.075,y+.48+bob,z+.22,.04,.05,.025,'f4ffe4',7,4);ball(x+a*.18,y+.07,z+.13,.09,.07,.12,'356e54',7,4);}
+  ball(x,y+.24+bob,z,.24,.21,.23,col,10,6);ball(x,y+.47+bob,z+.07,.19,.18,.18,col,10,6);ball(x,y+.24+bob,z+.17,.16,.15,.10,'d0c28a',9,5);ball(x,y+.41+bob,z+.207,.10,.065,.06,'92cb8b',8,5);ball(x,y+.445+bob,z+.256,.047,.027,.02,'475445',7,4);
+  for(const a of [-1,1]){cone(x+a*.12,y+.53+bob,z,.085,.19,'7ed0a1',5);ball(x+a*.075,y+.48+bob,z+.22,.04,.05,.025,'f4ffe4',7,4);ball(x+a*.075,y+.48+bob,z+.244,.02,.031,.013,'314b3d',7,4);ball(x+a*.20,y+.21+bob,z+.11,.075,.11,.08,col,8,5);ball(x+a*.18,y+.07,z+.13,.09,.07,.12,'356e54',7,4);}
  }else{
   ball(x,y+.29+pulse+bob,z,.29,.29-pulse*.40,.27,col,12,8);
   for(const a of [-1,1]){ball(x+a*.10,y+.35+pulse+bob,z+.23,.052,.065,.04,'f5edda',8,5);ball(x+a*.10,y+.35+pulse+bob,z+.263,.023,.035,.015,'49344f',7,4);ball(x+a*.105,y+.37+pulse+bob,z+.276,.009,.010,.005,'ffffff',5,3);}ball(x,y+.25+pulse+bob,z+.253,.055,.024,.016,'694b89',7,4);
