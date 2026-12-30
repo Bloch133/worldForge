@@ -1,3 +1,9 @@
+# WorldForge 1.9.3 — Visual Polish
+
+- Adventure (default), Classic and Golden Hour lighting profiles in 3D settings. Refined sky, fog, sun/ambient balance and water tint; generated soft contact shadow in editor or with real shadows disabled. No new asset downloads.
+- Increase house door frame to 0.80 units and reshape the facade trim/window placement; unchanged object transforms, house collision and overall dimensions. Default hero nominal height is 0.775 units. Larger hero scale options still require proportion review.
+- Normalize animation blend weights, handle interrupted blends, stop old actions, and start initial clip at full weight. Original rig/GLBs and clips unchanged; skin weight/gear issues and visual device validation remain pending.
+
 # WorldForge 1.9.2 — Gameplay & Builder Polish
 
 - Add world structural diagnostics for start, goals, objectives, NPC quests, gates, underwater objects and invalid logic references. Builder playtest blocks invalid spawn/main quests and allows confirmation for warnings; official campaigns retain their normal launch path. This is not a reachability solver.

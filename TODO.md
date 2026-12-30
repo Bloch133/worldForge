@@ -1,7 +1,7 @@
 # WorldForge – TODO / backlog
 
 ## Visual polish (deferred at owner's request)
-- [ ] Fine-tune relative dimensions of buildings, doors, trees, rocks, furniture, props, vegetation, characters and future NPCs/enemies. Review against GameGlobe-inspired art direction.
+- [ ] Fine-tune remaining relative dimensions of buildings, trees, rocks, furniture, props, vegetation, characters and future NPCs/enemies. Door frame corrected from 0.52 to 0.80 units in v1.9.3; see visual audit. Review against GameGlobe-inspired art direction.
 - [ ] Audit scale relationships at 50%, 70% and 100% hero settings; prioritize the default 50%.
 - [ ] Review collision footprints and placement previews after any model-scale adjustments. Preserve existing worlds or migrate explicitly.
 - [ ] Confirm proportions on iPhone and PC before v2.0.
@@ -34,5 +34,5 @@
 - [x] v1.9.0 – Beta foundation, stable frame pacing, local performance diagnostics and test plan (implementation; real-device measurement pending).
 - [x] v1.9.1 – Performance optimization (cached sphere topology/background, dynamic buffer reuse, pixel budgets; source-level optimization, measured device results pending).
 - [x] v1.9.2 – Gameplay & Builder Polish (world structural check, play identity, import and recovery safeguards; source-level fixes, actual playtests pending).
-- [ ] v1.9.3 – Visual polish and compatibility audit, including known character issues where assets allow.
+- [x] v1.9.3 – Visual polish (three lighting looks, facade proportion fix, contact shadow when needed, normalized interruptible animation transitions; visual/device acceptance pending).
 - [ ] v1.9.4 – Beta acceptance and release readiness; decide whether v2.0 is ready, not automatic production release.

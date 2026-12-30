@@ -41,7 +41,7 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
   const root=new T.Group();root.name='WF_Adventurer_V4_1';root.visible=false;scene.add(root);
   let status='unloaded',mixer=null,current=null,actions=new Map(),lastTime=null,model=null;
   const quality=selectQuality(config.params,config.coarse);
-  let loadedQuality=null;
+  let loadedQuality=null,weights=new Map(),transition=null;
   const assetUrl=q=>new URL(`./assets/characters/adventurer-${q}.glb`,import.meta.url).href;
   const log=(...args)=>{if(!config.silent)console.warn('[WorldForge character]',...args);};
   async function load(){
@@ -71,7 +71,7 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
     const wanted=!!s&&supportsAppearance(s.world)&&!config.params.has('classicHero');
     if(wanted&&status==='unloaded')void load();
     if(!wanted||status!=='ready'){
-      if(current){mixer?.stopAllAction();current=null;}
+      if(current){mixer?.stopAllAction();current=null;weights.clear();transition=null;}
       root.visible=false;legacy.update(s);return;
     }
     try{
@@ -82,8 +82,17 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
       root.scale.setScalar(scale*LEGACY_HERO_HEIGHT/1.8);
       const next=chooseAnimation(s);const action=actions.get(next.name)||actions.get('Idle');
       if(current!==action){
-        if(current)current.fadeOut(.10);
-        action.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).fadeIn(.10).play();current=action;
+        const previous=current,from=new Map(weights),duration=blendDuration(previous?.getClip().name,action.getClip().name);
+        if(!weights.has(action))action.reset().setEffectiveTimeScale(1).setEffectiveWeight(0).play();
+        current=action;transition=duration?{from,target:action,duration,elapsed:0}:null;
+        if(!transition){for(const old of weights.keys())if(old!==action)old.stop();weights=new Map([[action,1]]);action.setEffectiveWeight(1);}
+      }
+      if(transition){
+        transition.elapsed+=dt;const p=Math.min(1,transition.elapsed/transition.duration);
+        const nextWeights=blendWeights(transition.from,transition.target,p);
+        for(const [a,w] of nextWeights)a.setEffectiveWeight(w);
+        weights=nextWeights;
+        if(p>=1){for(const a of weights.keys())if(a!==current)a.stop();weights=new Map([[current,1]]);transition=null;}
       }
       if(MANUAL.has(next.name)){action.paused=true;action.time=clamp(next.progress)*action.getClip().duration;}
       else{action.paused=false;action.setEffectiveTimeScale(next.rate||1);}
@@ -91,4 +100,22 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
     }catch(err){status='error';root.visible=false;log('Animation error; using original character.',err);legacy.update(s);}
   }
   return {update,getStatus:()=>({status,quality:loadedQuality||quality}),load};
+}
+
+// v1.9.3 normalized, interruptible animation transitions.
+export function blendWeights(from,target,progress){
+ const t=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0)),weights=new Map();
+ for(const [key,value] of from)if(Number.isFinite(value)&&value>0)weights.set(key,value*(1-t));
+ weights.set(target,(weights.get(target)||0)+t);
+ const total=[...weights.values()].reduce((a,b)=>a+b,0);
+ if(total<=0)return new Map([[target,1]]);
+ for(const [key,v] of weights)weights.set(key,v/total);
+ return weights;
+}
+
+export function blendDuration(previous,next){
+ if(!previous||previous===next)return 0;
+ if(next==='Attack'||next==='Jump'||next==='Land'||next==='Build')return .075;
+ if(previous==='Attack'||previous==='Jump'||previous==='Land'||previous==='Build')return .12;
+ return .18;
 }

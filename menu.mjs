@@ -263,7 +263,7 @@ function rangeSetting(v,min,max,def){return typeof v==='number'&&Number.isFinite
 
 export function accessPreferences(v={}){
  if(!v||typeof v!=='object'||Array.isArray(v))v={};
- return {...preferences(v),fps:[0,30,60].includes(v.fps)?v.fps:0,shadows:['auto','on','off'].includes(v.shadows)?v.shadows:'auto',
+ return {...preferences(v),visual:['adventure','classic','sunset'].includes(v.visual)?v.visual:'adventure',fps:[0,30,60].includes(v.fps)?v.fps:0,shadows:['auto','on','off'].includes(v.shadows)?v.shadows:'auto',
  camera:Math.round(rangeSetting(v.camera,50,150,100)),invertY:v.invertY===true,deadZone:Math.round(rangeSetting(v.deadZone,5,30,13)),
  touchHand:v.touchHand==='left'?'left':'right',touchSize:['small','normal','large'].includes(v.touchSize)?v.touchSize:'normal',
  controls:['auto','always'].includes(v.controls)?v.controls:'auto',keyboard:v.keyboard==='azerty'?'azerty':'wasd',

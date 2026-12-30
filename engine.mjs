@@ -3,6 +3,72 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.m
 import {createCharacters} from './characters.mjs';
 import {makeEnvironment} from './environment.mjs';
 
+export const LOOKS={
+  "classic": {
+    "sky": "#a9def8",
+    "fog": "#b9e5f7",
+    "near": 29,
+    "far": 86,
+    "skyLight": "#e7f5ff",
+    "groundLight": "#abb88e",
+    "hemi": 2,
+    "sun": "#ffefd1",
+    "intensity": 2.65,
+    "position": [
+      -16,
+      30,
+      19
+    ],
+    "exposure": 1.04,
+    "water": "#ffffff",
+    "foam": "#dafbff"
+  },
+  "adventure": {
+    "sky": "#a5daf4",
+    "fog": "#b2ddeb",
+    "near": 28,
+    "far": 82,
+    "skyLight": "#e5f1ff",
+    "groundLight": "#b1bd9b",
+    "hemi": 1.75,
+    "sun": "#ffe4b9",
+    "intensity": 2.85,
+    "position": [
+      -19,
+      25,
+      17
+    ],
+    "exposure": 1.02,
+    "water": "#d9f6ff",
+    "foam": "#e5faff"
+  },
+  "sunset": {
+    "sky": "#e8b99a",
+    "fog": "#e4c6ad",
+    "near": 27,
+    "far": 80,
+    "skyLight": "#d4dfff",
+    "groundLight": "#b9a17c",
+    "hemi": 1.65,
+    "sun": "#ffd19b",
+    "intensity": 2.75,
+    "position": [
+      -23,
+      15,
+      16
+    ],
+    "exposure": 1.05,
+    "water": "#e9eaff",
+    "foam": "#fff1d7"
+  }
+};
+export function visualLook(value){return Object.hasOwn(LOOKS,value)?LOOKS[value]:LOOKS.adventure;}
+export function contactShadow(height,ground,scale){
+ if(![height,ground,scale].every(Number.isFinite)||scale<=0||ground<-.55||height<ground-.08)return null;
+ const gap=Math.max(0,height-ground);
+ return {y:ground+.018,size:scale*(.86+Math.min(.7,gap*.24)),opacity:.23*Math.max(0,1-gap/2.5)};
+}
+
 export function create(canvas){
   const mobile=matchMedia('(pointer:coarse)').matches;
   const quality=new URLSearchParams(location.search).get('quality');
@@ -18,7 +84,7 @@ export function create(canvas){
   scene.background=new THREE.Color('#a9def8');
   scene.fog=new THREE.Fog('#b9e5f7',29,86);
   const camera=new THREE.PerspectiveCamera(42,1,.2,140);
-  scene.add(new THREE.HemisphereLight('#e7f5ff','#abb88e',2.0));
+  const hemisphere=new THREE.HemisphereLight('#e7f5ff','#abb88e',2.0);scene.add(hemisphere);
   const sun=new THREE.DirectionalLight('#ffefd1',2.65);
   sun.position.set(-16,30,19);sun.target.position.set(0,0,0);
   sun.castShadow=shadows;
@@ -100,6 +166,8 @@ export function create(canvas){
   const waterMat=new THREE.MeshStandardMaterial({map:textures.water,roughness:.24,metalness:0,depthWrite:true});
   const waterTime={value:0};waterMat.onBeforeCompile=shader=>{shader.uniforms.wfTime=waterTime;shader.fragmentShader='uniform float wfTime;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>\nvec2 p=vMapUv;float wave=sin(p.x*7.0+p.y*4.0+wfTime*.9)*sin(p.y*8.0-p.x*3.0-wfTime*.6);float gleam=smoothstep(.78,.97,wave);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.65,.82),.12)+gleam*.075;`);};waterMat.customProgramCacheKey=()=> 'wf-water-164';
   const water=new THREE.Mesh(waterGeo,waterMat);water.position.y=-.549;water.receiveShadow=false;scene.add(water);
+  const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;const shadowCtx=shadowCanvas.getContext('2d');const gradient=shadowCtx.createRadialGradient(32,32,1,32,32,31);gradient.addColorStop(0,'rgba(24,33,40,1)');gradient.addColorStop(.35,'rgba(24,33,40,.75)');gradient.addColorStop(1,'rgba(24,33,40,0)');shadowCtx.fillStyle=gradient;shadowCtx.fillRect(0,0,64,64);const shadowTexture=new THREE.CanvasTexture(shadowCanvas);shadowTexture.colorSpace=THREE.SRGBColorSpace;
+  const contactMat=new THREE.MeshBasicMaterial({map:shadowTexture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});const contactMesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),contactMat);contactMesh.rotation.x=-Math.PI/2;contactMesh.visible=false;scene.add(contactMesh);
   // Instanced foliage: each population is one draw call, shared geometry.
   const decor=new THREE.Group();scene.add(decor);let environmentQuality='auto';
   const wind={value:0};
@@ -141,7 +209,8 @@ export function create(canvas){
    if(!low&&d.motes.length){moteData=d.motes;const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(moteData.length*3),3));motes=new THREE.Points(geo,moteMat);motes.frustumCulled=false;motes.userData.ownGeometry=true;decor.add(motes);}
   }
   function updateDressing(now){wind.value=now*.001;waterTime.value=now*.001;foamMat.opacity=.46+.11*Math.sin(now*.0018);if(motes&&decor.visible){const p=motes.geometry.getAttribute('position');moteData.forEach((v,i)=>p.setXYZ(i,v.x+Math.sin(now*.0008+v.phase)*.15,v.y+Math.cos(now*.001+v.phase)*.12,v.z+Math.cos(now*.0007+v.phase)*.15));p.needsUpdate=true;}}
-  let builder=false;
+  let builder=false,visual='classic';
+  function setVisualStyle(value){const key=Object.hasOwn(LOOKS,value)?value:'adventure',look=visualLook(key);visual=key;scene.background.set(look.sky);scene.fog.color.set(look.fog);scene.fog.near=look.near;scene.fog.far=look.far;hemisphere.color.set(look.skyLight);hemisphere.groundColor.set(look.groundLight);hemisphere.intensity=look.hemi;sun.color.set(look.sun);sun.intensity=look.intensity;sun.position.fromArray(look.position);renderer.toneMappingExposure=look.exposure;waterMat.color.set(look.water);foamMat.color.set(look.foam);renderer.shadowMap.needsUpdate=shadows;}
   function setTerrain(data){
     let geo=terrain.geometry,pos=geo.getAttribute('position');
     if(pos&&pos.array.length===data.positions.length){
@@ -198,9 +267,9 @@ export function create(canvas){
   movingMesh.frustumCulled=false;
   let width=0,height=0,projectionAspect=0,projectionFov=0,lastVisualTime=null;
   return {
-    setTerrain,setPaint,setHover,setPreview,setSelection,setEnvironment,setEnvironmentQuality(v){environmentQuality=v;},setReducedMotion(v){reducedMotion=!!v;lastVisualTime=null;},setShadows(v){shadows=shadowAllowed&&!!v;renderer.shadowMap.enabled=shadows;sun.castShadow=shadows;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;renderer.shadowMap.needsUpdate=shadows;},setDressingVisible(v){decor.visible=v;},showPreview(value){ghost.visible=value;},
-    setHero(state){characters.update(state);},
-    getDiagnostics(){return {character:characters.getStatus?.()||null,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};},
+    setTerrain,setPaint,setHover,setPreview,setSelection,setEnvironment,setVisualStyle,setEnvironmentQuality(v){environmentQuality=v;},setReducedMotion(v){reducedMotion=!!v;lastVisualTime=null;},setShadows(v){shadows=shadowAllowed&&!!v;renderer.shadowMap.enabled=shadows;sun.castShadow=shadows;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;renderer.shadowMap.needsUpdate=shadows;},setDressingVisible(v){decor.visible=v;},showPreview(value){ghost.visible=value;},
+    setHero(state){characters.update(state);const s=state&&contactShadow(state.y,state.groundY,state.world?.heroScale||.5);contactMesh.visible=!!s&&s.opacity>0&&visual!=='classic'&&(!shadows||builder);if(contactMesh.visible){contactMesh.position.set(state.x,s.y,state.z);contactMesh.scale.set(s.size,s.size,1);contactMat.opacity=s.opacity;}},
+    getDiagnostics(){return {character:characters.getStatus?.()||null,visual,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};},
     setBuild(value){builder=value;renderer.shadowMap.autoUpdate=!value;renderer.shadowMap.needsUpdate=!value;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;},
     setStatic(data,normals){fill(staticMesh.geometry,data,normals,false);renderer.shadowMap.needsUpdate=true;},
     setDynamic(data,normals){fill(movingMesh.geometry,data,normals,true);},
