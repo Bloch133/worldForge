@@ -1,8 +1,8 @@
-# WorldForge 1.9.3 Beta
+# WorldForge 1.9.3.1 Beta
 
-Animation development branch: open `animation-studio.html` via a local HTTP server or a deployed copy to preview the existing rig with the new animation controller. The live v1.9.3 link below is unchanged until these changes are integrated and deployed. See `docs/ANIMATION-1.9.3.md` for testing.
+Motion 2 animations and a close third-person gameplay camera. Open `animation-studio.html` to preview animation clips independently. The older v1.9.3 remains a separate release. See `docs/ANIMATION-1.9.3.md` for testing.
 
-Current test version: https://bloch133.github.io/worldForge/v1.9.3/ . The link is published through GitHub Pages; deployment must complete before use. Local play/editor requires no account. Open Settings → Beta diagnostics after playing and copy the report for device testing. The report is local and is not transmitted automatically. See `docs/BETA-1.9.0.md` for acceptance criteria. This is a beta, not production release. The older documentation below is historical and does not describe every current feature.
+Current test version: https://bloch133.github.io/worldForge/v1.9.3.1/ . The link is published through GitHub Pages; deployment must complete before use. Local play/editor requires no account. Open Settings → Beta diagnostics after playing and copy the report for device testing. The report is local and is not transmitted automatically. See `docs/BETA-1.9.0.md` for acceptance criteria. This is a beta, not production release. The older documentation below is historical and does not describe every current feature.
 
 # WorldForge 1.2 Mobile Preview
 
