@@ -26,5 +26,5 @@
 - [ ] Adventurer V4.1 polish: animation/skin weights, local deformations, scale, modular equipment, polygon LOD and mobile performance; specific reported glitches still need recording.
 - [x] v1.8.4 – achievements and unlockables (12 persistent achievements, claim-once XP, profile titles; device testing pending).
 - [x] v1.8.5 – world browser and library (campaign filters, local search/favorites/rename/copy/export, terrain previews, optional online filters; device testing pending).
-- [ ] v1.8.6 – settings and accessibility.
+- [x] v1.8.6 – settings and accessibility (FPS cap, shadows, camera/joystick settings, keyboard layouts, touch layout, optional synthesized SFX, contrast/text/motion options; device testing pending).
 - [ ] v1.8.7 – stability and release.

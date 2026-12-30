@@ -1,3 +1,7 @@
+# WorldForge 1.8.6 — Settings & Accessibility
+
+- Persistent graphics, frame cap, shadows, FPS overlay, camera sensitivity/inversion, joystick dead zone, touch handedness/size, keyboard presets, optional synthesized sound effects and volume. High contrast, larger menu/HUD text, reduced decorative motion and visible keyboard focus. Mobile settings entry and active adventure resume. Existing save namespace, character model and gameplay rules retained. Device testing pending; no background music, complete screen-reader gameplay, or free key remapping yet.
+
 # WorldForge 1.8.5 — World Browser & Library
 
 - Search, filter and sort official adventures and local worlds. Local library favorites, map previews, rename, duplicate, direct JSON export/import and capacity display; existing save IDs, profile records and world schema retained. Optional server world list has search and sort, without new server functionality. Previous versions and rigged character assets preserved. Device testing pending.

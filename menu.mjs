@@ -1,4 +1,4 @@
-// WorldForge 1.8.5 menu data; existing simulation and save schema remain unchanged.
+// WorldForge 1.8.6 menu data; existing simulation and save schema remain unchanged.
 export const VIEWS=['home','adventures','create','library','character','profile','achievements','settings','community'];
 export const LABELS={home:'Hovedmenu',adventures:'Eventyr',create:'Skab en verden',library:'Mine verdener',character:'Min karakter',profile:'Spillerprofil',achievements:'Præstationer',settings:'Indstillinger',community:'Fællesskab'};
 export const META={
@@ -257,3 +257,30 @@ export function duplicateWorldEntry(items,id,newId,now){
  const world=JSON.parse(JSON.stringify(source.world));world.name=cleanWorldName(Array.from(cleanWorldName(world.name)).slice(0,52).join('')+' (kopi)');
  return [{id:newId,world,updated:worldTime(now),favorite:false},...items];
 }
+
+// v1.8.6 validated settings; legacy preferences remain compatible with older callers.
+function rangeSetting(v,min,max,def){return typeof v==='number'&&Number.isFinite(v)?Math.min(max,Math.max(min,v)):def;}
+
+export function accessPreferences(v={}){
+ if(!v||typeof v!=='object'||Array.isArray(v))v={};
+ return {...preferences(v),fps:[0,30,60].includes(v.fps)?v.fps:0,shadows:['auto','on','off'].includes(v.shadows)?v.shadows:'auto',
+ camera:Math.round(rangeSetting(v.camera,50,150,100)),invertY:v.invertY===true,deadZone:Math.round(rangeSetting(v.deadZone,5,30,13)),
+ touchHand:v.touchHand==='left'?'left':'right',touchSize:['small','normal','large'].includes(v.touchSize)?v.touchSize:'normal',
+ controls:['auto','always'].includes(v.controls)?v.controls:'auto',keyboard:v.keyboard==='azerty'?'azerty':'wasd',
+ reducedMotion:['auto','on','off'].includes(v.reducedMotion)?v.reducedMotion:'auto',contrast:v.contrast===true,largeText:v.largeText===true,
+ showFPS:v.showFPS===true,sound:v.sound===true,volume:Math.round(rangeSetting(v.volume,0,100,45))};
+}
+
+export function effectiveReducedMotion(p,system=false){return p.reducedMotion==='on'||p.reducedMotion==='auto'&&system;}
+
+export function effectiveShadows(p,forcedLow=false){return !forcedLow&&(p.shadows==='on'||p.shadows==='auto'&&p.graphics!=='performance');}
+
+export function movementKey(key,layout='wasd'){
+ const k=String(key).toLowerCase(),arrows={arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right'};
+ if(Object.hasOwn(arrows,k))return arrows[k];const letters=layout==='azerty'?{z:'up',s:'down',q:'left',d:'right'}:{w:'up',s:'down',a:'left',d:'right'};
+ return Object.hasOwn(letters,k)?letters[k]:null;
+}
+
+export function cameraDelta(dx,dy,p,gesture=false){const scale=p.camera/100;return {yaw:-dx*(gesture?.006:.009)*scale,pitch:dy*(gesture?.004:.006)*scale*(p.invertY?-1:1)};}
+
+export function renderDue(now,last,fps,resized=false){return resized||!fps||now-last>=1000/fps-1;}

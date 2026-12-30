@@ -6,7 +6,7 @@ import {makeEnvironment} from './environment.mjs';
 export function create(canvas){
   const mobile=matchMedia('(pointer:coarse)').matches;
   const quality=new URLSearchParams(location.search).get('quality');
-  const shadows=quality!=='low';
+  const shadowAllowed=quality!=='low';let shadows=shadowAllowed,reducedMotion=false;
   const renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,alpha:false,powerPreference:'high-performance'});
   renderer.setPixelRatio(1);
   renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -198,7 +198,7 @@ export function create(canvas){
   movingMesh.frustumCulled=false;
   let width=0,height=0;
   return {
-    setTerrain,setPaint,setHover,setPreview,setSelection,setEnvironment,setEnvironmentQuality(v){environmentQuality=v;},setDressingVisible(v){decor.visible=v;},showPreview(value){ghost.visible=value;},
+    setTerrain,setPaint,setHover,setPreview,setSelection,setEnvironment,setEnvironmentQuality(v){environmentQuality=v;},setReducedMotion(v){reducedMotion=!!v;},setShadows(v){shadows=shadowAllowed&&!!v;renderer.shadowMap.enabled=shadows;sun.castShadow=shadows;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;renderer.shadowMap.needsUpdate=shadows;},setDressingVisible(v){decor.visible=v;},showPreview(value){ghost.visible=value;},
     setHero(state){characters.update(state);},
     setBuild(value){builder=value;renderer.shadowMap.autoUpdate=!value;renderer.shadowMap.needsUpdate=!value;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;},
     setStatic(data,normals){fill(staticMesh.geometry,data,normals,false);renderer.shadowMap.needsUpdate=true;},
@@ -211,8 +211,8 @@ export function create(canvas){
       camera.aspect=w/h;
       camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(1/cam.focal));
       camera.updateProjectionMatrix();
-      textures.water.offset.set((now*.000025)%1,(now*.000012)%1);
-      updateDressing(now);
+      const visualTime=reducedMotion?0:now;textures.water.offset.set((visualTime*.000025)%1,(visualTime*.000012)%1);
+      updateDressing(visualTime);
       renderer.render(scene,camera);
     }
   };
