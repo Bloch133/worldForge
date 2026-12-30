@@ -152,3 +152,6 @@ footer{display:flex;justify-content:space-between;gap:8px;align-items:center;col
   #app.playing .dpad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px)}
   #app.playing .dpad button{width:44px;height:44px}
 }
+
+/* 1.4 Environment: clearer material selection in the builder. */
+.toolgrid button[data-tool=grass] .symbol{color:#8fda63}.toolgrid button[data-tool=dirt] .symbol{color:#d5a071}.toolgrid button[data-tool=stone] .symbol{color:#bfc7d6}.toolgrid button[data-tool=sand] .symbol{color:#ffe0a2}.toolgrid button[data-tool=water] .symbol{color:#65dbfa}

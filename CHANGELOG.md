@@ -1,3 +1,8 @@
+# WorldForge 1.4 Environment Preview
+
+- Separate textured terrain, exact picking and builder cursor; five ground materials; revised procedural environment assets and animated water.
+- Visual device testing pending.
+
 # WorldForge 1.3 Engine Foundation Preview
 
 - Three.js renderer, light and shadows, one surface per terrain tile, original gameplay retained.
