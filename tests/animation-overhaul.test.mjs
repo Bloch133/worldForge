@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {gaitWeights, approachWeights, layerTargets, chooseAnimation} from '../character-model.mjs';
+import {gaitWeights, approachWeights, layerTargets, chooseAnimation, attackClip} from '../character-model.mjs';
 let checks=0;
 function check(condition,label){assert.ok(condition,label);checks++;}
 const total=m=>[...m.values()].reduce((a,b)=>a+b,0);
@@ -31,4 +31,7 @@ check(target.upper.get('Land')===1&&target.lower.get('Land')===1,'landing');
 target=layerTargets({mode:'build',buildUntil:250,now:100});
 check(target.upper.get('Build')===1&&target.lower.get('Build')===1,'build');
 check(layerTargets({mode:'build',speed:1}).lower.get('Idle')===1,'builder idle');
+for(let i=0;i<9;i++){check(attackClip(i)===['Attack','Attack2','Attack3'][i%3],'attack cycle '+i);check(layerTargets({...s,attackIndex:i}).upper.get(attackClip(i))===1,'attack layer '+i);}
+check(chooseAnimation({...s,grounded:false,vy:0}).progress===1,'jump apex');
+check(chooseAnimation({...s,grounded:false,vy:-.01}).progress<.01,'fall starts at apex');
 console.log(checks+' animation logic checks passed');
