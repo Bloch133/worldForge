@@ -1,3 +1,7 @@
+# WorldForge 1.7.4 — Inventory & Rewards
+
+- Adventure-local inventory, gold, healing potions, shield charges, unlockable existing weapons, configurable chests, pickups and quest loot.
+
 # WorldForge 1.7.3 — Quest System
 
 - NPC main/side quests, collect/defeat/checkpoint objectives, quest log, turn-in, persistent once-per-world/NPC XP rewards and builder configuration.
