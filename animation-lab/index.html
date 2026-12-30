@@ -2,7 +2,7 @@
 <html lang="da">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>WorldForge – Character Animation Studio v1.9.3</title>
+<title>WorldForge – Character Animation Studio</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;font:15px system-ui,sans-serif;background:#101b28;color:#e8f1fa}body{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:100dvh;overflow:hidden}#stage{min-width:0;min-height:0;position:relative}canvas{display:block;width:100%;height:100%;touch-action:none}.panel{background:#152435;padding:20px;overflow:auto;display:flex;flex-direction:column;gap:12px;border-left:1px solid #36506b}h1{font-size:21px;line-height:1.2;margin:0}p{margin:0;color:#a8c0d8;line-height:1.45;font-size:13px}label{display:flex;flex-direction:column;gap:6px;color:#cad9e8;font-size:13px}select,button,input{font:inherit}select,button{background:#243c55;color:#fff;border:1px solid #41627e;border-radius:8px;padding:10px;min-height:42px}button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #69e1b4;outline-offset:3px}input[type=range]{width:100%;accent-color:#69e1b4}.row{display:flex;gap:8px}.row>*{flex:1}.status{border-top:1px solid #36506b;padding-top:12px;color:#88e0b7;font-size:13px;overflow-wrap:anywhere}a{color:#9ed6fa}#badge{position:absolute;top:16px;left:16px;background:#142335dd;padding:10px 12px;border-radius:8px;font-size:13px;pointer-events:none}#error{position:absolute;left:12px;right:12px;bottom:12px;background:#74382f;padding:12px;border-radius:8px}#error[hidden]{display:none}
 @media(max-width:680px){body{grid-template-columns:1fr;grid-template-rows:minmax(180px,1fr) minmax(0,42dvh)}.panel{padding:12px 16px;gap:8px;border-left:0;border-top:1px solid #36506b}h1{font-size:17px}#badge{top:8px;left:8px}}
@@ -11,9 +11,9 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"}}</script>
 </head>
 <body>
-<main id="stage"><div id="badge">WORLDFORGE · v1.9.3 Animation Lab</div><div id="error" hidden role="alert"></div></main>
+<main id="stage"><div id="badge">WORLDFORGE · v1.9.3 · Motion 2</div><div id="error" hidden role="alert"></div></main>
 <aside class="panel"><h1>Character Animation Studio</h1><p>Træk for at rotere karakteren. Brug scroll eller knib for at zoome. Bevægelsen afspilles på stedet, så den kan vurderes uafhængigt af banefysikken.</p>
-<label>Animation<select id="action"><option value="idle">Idle</option><option value="walk">Gang</option><option value="run">Løb</option><option value="sprint">Sprint (kun visuel test)</option><option value="jump">Hop – afsæt og svæv</option><option value="fall">Fald</option><option value="land">Landing</option><option value="attack">Angreb</option><option value="runattack">Løb + angreb</option><option value="build">Bygning</option><option value="gait">Kontinuerlig hastighedstest</option></select></label>
+<label>Animation<select id="action"><option value="idle">Idle</option><option value="walk">Gang</option><option value="run">Løb</option><option value="sprint">Sprint (kun visuel test)</option><option value="jump">Hop – fuld sekvens</option><option value="fall">Fald</option><option value="land">Landing</option><option value="attack">Angreb – 3 slags rotation</option><option value="attack1">Angreb 1 – sideslag</option><option value="attack2">Angreb 2 – returslag</option><option value="attack3">Angreb 3 – overhead</option><option value="runattack">Løb + angreb</option><option value="build">Bygning</option><option value="gait">Kontinuerlig hastighedstest</option></select></label>
 <label>Afspilningshastighed <output id="rateOut">1.00×</output><input id="rate" type="range" min=".25" max="2" step=".05" value="1"></label>
 <label>Bevægelseshastighed <output id="gaitOut">60 %</output><input id="gait" type="range" min="0" max="1" step=".01" value=".60"></label>
 <label>Retning <output id="turnOut">0°</output><input id="turn" type="range" min="-180" max="180" step="1" value="0"></label>
@@ -23,7 +23,7 @@
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js';
-import {createCharacters} from './characters.mjs';
+import {createCharacters} from './characters.mjs?motion=2';
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search);
 const original=query.has('originalClips');
@@ -67,12 +67,18 @@ try{
     if(name==='run'||name==='runattack'||name==='sprint')s.speed=1;
     if(name==='sprint')s.sprint=true;
     if(name==='gait')s.speed=Number(gait.value);
-    if(name==='jump'||name==='fall'){
-      const p=Math.min(1,(local%1.4)/.9);
-      s.grounded=false;s.vy=name==='jump'?6.2*(1-p):-6.2*p;s.y=name==='jump'?.35+.45*p:.80-.55*p;
+    if(name==='jump'){
+      const t=local%1.65,flight=.92;
+      if(t<flight){const p=t/flight;s.grounded=false;s.vy=6.2*(1-2*p);s.y=4*.72*p*(1-p);}
+      else if(t<flight+.28){s.landDuration=280;s.landUntil=clock+280-(t-flight)*1000;}
     }
-    if(name==='land'){const p=(local%1.0)/.16;if(p<1)s.landUntil=clock+160*(1-p);}
-    if(name==='attack'||name==='runattack'){const p=(local%1.2)/.65;if(p<1)s.attackProgress=p;}
+    if(name==='fall'){
+      const p=(local%1.35)/.8;
+      if(p<1){s.grounded=false;s.vy=-6.2*p;s.y=.72*(1-p*p);}
+      else if(p<1+.28/.8){s.landDuration=280;s.landUntil=clock+280-(p-1)*800;}
+    }
+    if(name==='land'){const p=(local%1.15)/.28;if(p<1){s.landDuration=280;s.landUntil=clock+280*(1-p);}}
+    if(name.startsWith('attack')||name==='runattack'){const cycle=.8,p=(local%cycle)/.32;if(p<1){s.attackProgress=p;s.attackIndex=name==='attack1'?0:name==='attack2'?1:name==='attack3'?2:Math.floor(local/cycle)%3;}}
     if(name==='build'){s.mode='build';const p=(local%1.2)/.36;if(p<1)s.buildUntil=clock+360*(1-p);}
     s.walk=s.speed>.025;
     if(restartPose){hero.update(null);restartPose=false;}
