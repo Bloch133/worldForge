@@ -1,3 +1,7 @@
+# WorldForge 1.5 Character Preview
+
+- Analog joystick; articulated Adventurer and Builder; locomotion, jump and landing animation; character choice and versioned saves.
+
 # WorldForge 1.4 Environment Preview
 
 - Separate textured terrain, exact picking and builder cursor; six ground materials; revised procedural environment assets and animated water.

@@ -1,5 +1,6 @@
 // WorldForge 1.4: environment and dedicated terrain renderer. World state and physics stay independent.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+import {createCharacters} from './characters.mjs';
 
 export function create(canvas){
   const mobile=matchMedia('(pointer:coarse)').matches;
@@ -26,6 +27,7 @@ export function create(canvas){
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias=-0.0004;sun.shadow.normalBias=.045;
   scene.add(sun,sun.target);
+  const characters=createCharacters(THREE,scene,shadows);
   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:0,side:THREE.DoubleSide});
   const staticMesh=new THREE.Mesh(new THREE.BufferGeometry(),material);
   const movingMesh=new THREE.Mesh(new THREE.BufferGeometry(),material);
@@ -112,6 +114,7 @@ export function create(canvas){
   let width=0,height=0;
   return {
     setTerrain,setHover,
+    setHero(state){characters.update(state);},
     setBuild(value){builder=value;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;},
     setStatic(data,normals){fill(staticMesh.geometry,data,normals,false);},
     setDynamic(data,normals){fill(movingMesh.geometry,data,normals,true);},
