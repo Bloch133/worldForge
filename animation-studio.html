@@ -13,13 +13,13 @@
 <body>
 <main id="stage"><div id="badge">WORLDFORGE · v1.9.3 Animation Lab</div><div id="error" hidden role="alert"></div></main>
 <aside class="panel"><h1>Character Animation Studio</h1><p>Træk for at rotere karakteren. Brug scroll eller knib for at zoome. Bevægelsen afspilles på stedet, så den kan vurderes uafhængigt af banefysikken.</p>
-<label>Animation<select id="action"><option value="idle">Idle</option><option value="walk">Gang</option><option value="run">Løb</option><option value="jump">Hop – afsæt og svæv</option><option value="fall">Fald</option><option value="land">Landing</option><option value="attack">Angreb</option><option value="runattack">Løb + angreb</option><option value="build">Bygning</option><option value="gait">Kontinuerlig hastighedstest</option></select></label>
+<label>Animation<select id="action"><option value="idle">Idle</option><option value="walk">Gang</option><option value="run">Løb</option><option value="sprint">Sprint (kun visuel test)</option><option value="jump">Hop – afsæt og svæv</option><option value="fall">Fald</option><option value="land">Landing</option><option value="attack">Angreb</option><option value="runattack">Løb + angreb</option><option value="build">Bygning</option><option value="gait">Kontinuerlig hastighedstest</option></select></label>
 <label>Afspilningshastighed <output id="rateOut">1.00×</output><input id="rate" type="range" min=".25" max="2" step=".05" value="1"></label>
 <label>Bevægelseshastighed <output id="gaitOut">60 %</output><input id="gait" type="range" min="0" max="1" step=".01" value=".60"></label>
 <label>Retning <output id="turnOut">0°</output><input id="turn" type="range" min="-180" max="180" step="1" value="0"></label>
 <div class="row"><button id="pause">Pause</button><button id="restart">Start forfra</button></div>
 <div class="row"><button id="camera">Nulstil kamera</button><button id="rotate" aria-pressed="false">Auto-rotation</button></div>
-<div id="status" class="status" role="status">Indlæser karakter…</div><p>Animationerne genbruger de originale GLB-filer. Denne test ændrer ikke gemte verdener eller kampregler.</p><a href="./index.html">Tilbage til WorldForge</a></aside>
+<div id="status" class="status" role="status">Indlæser karakter…</div><p>Animationerne bruger de originale GLB-modeller med forbedrede runtime-klip. Sprint er kun en visuel test. Denne test ændrer ikke gemte verdener eller kampregler.</p><a href="./index.html">Tilbage til WorldForge</a></aside>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js';
@@ -56,7 +56,8 @@ try{
     const name=$('action').value;
     const s={world,now:clock,x:0,y:0,z:0,groundY:0,dir:Number(turn.value)*Math.PI/180,mode:'play',speed:0,walk:false,grounded:true,vy:0,landUntil:0,attackProgress:-1,weapon:'sword'};
     if(name==='walk')s.speed=.35;
-    if(name==='run'||name==='runattack')s.speed=1;
+    if(name==='run'||name==='runattack'||name==='sprint')s.speed=1;
+    if(name==='sprint')s.sprint=true;
     if(name==='gait')s.speed=Number(gait.value);
     if(name==='jump'||name==='fall'){
       const p=Math.min(1,(local%1.4)/.9);
