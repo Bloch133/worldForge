@@ -1,0 +1,1199 @@
+'use strict';
+(() => {
+const $=id=>document.getElementById(id), app=$('app');let canvas=$('scene'),gl=null,flat=null,engine=null;
+try{if(!new URLSearchParams(location.search).has('2d')&&!new URLSearchParams(location.search).has('legacy')&&window.WFThree)engine=window.WFThree.create(canvas);}catch(e){console.warn('Three.js init failed',e);let replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;}
+if(engine)gl={three:true};
+try{if(!engine&&!new URLSearchParams(location.search).has('2d'))gl=canvas.getContext('webgl',{antialias:true,alpha:false});}catch(e){console.warn('WebGL unavailable',e);}
+if(!gl)flat=canvas.getContext('2d');if(!gl&&!flat){$('notice').hidden=false;$('noticeText').textContent='Din browser understøtter ikke spillets grafik.';return;}
+const VS=`attribute vec3 p;attribute vec3 c;uniform vec3 eye,R,U,F;uniform float aspect,focal;varying vec3 col;varying float depth;void main(){vec3 v=p-eye;float d=dot(v,F);gl_Position=vec4(dot(v,R)*focal/aspect,dot(v,U)*focal,1.007168*d-1.003584,d);col=c;depth=d;}`;
+const FS=`precision mediump float;varying vec3 col;varying float depth;uniform float opacity;void main(){float fog=smoothstep(28.,82.,depth);vec3 sky=vec3(.70,.87,.98);gl_FragColor=vec4(mix(col,sky,fog*.72),opacity);}`;
+function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+let program,attrs,u,staticBuf,dynamicBuf;if(gl&&!engine){try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,VS));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,FS));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);gl.enable(gl.DEPTH_TEST);attrs=['p','c'].map(k=>gl.getAttribLocation(program,k));u=Object.fromEntries(['eye','R','U','F','aspect','focal','opacity'].map(k=>[k,gl.getUniformLocation(program,k)]));staticBuf=gl.createBuffer();dynamicBuf=gl.createBuffer();}catch(e){console.warn("WebGL initialization failed",e);let replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;gl=null;flat=canvas.getContext("2d");if(!flat)throw Error("Grafik kunne ikke startes");}}let mesh=[],meshNormals=[],terrainSurfaces=[],staticCount=0,staticRanges=[],occlusionIds=new Set(),staticGroups=[];
+const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,n)=>a.map(v=>v*n),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1)),clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
+const light=norm([-0.42,1,.68]), palette=new Map();
+function rgb(h){if(!palette.has(h))palette.set(h,[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255));return palette.get(h);}
+function tri(a,b,c,hex,flat=false,smooth=null){const face=norm(cross(sub(b,a),sub(c,a)));if(engine&&Math.hypot(...face)<.01)return;let shade=flat?1.0:.76+.30*Math.max(0,dot(face,light));let ambient=flat?.04:.08;let color=engine?rgb(hex):rgb(hex).map(v=>Math.min(1,v*shade+ambient));for(let i=0;i<3;i++){const q=[a,b,c][i];mesh.push(...q,...color);if(engine)meshNormals.push(...(smooth?smooth[i]:face));}}
+function quad(a,b,c,d,h,f=false){tri(a,b,c,h,f);tri(a,c,d,h,f);}
+function box(x,y,z,w,h,d,col){const a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],c=[x+w/2,y,z+d/2],e=[x-w/2,y,z+d/2],t=[a,b,c,e].map(v=>add(v,[0,h,0]));quad(t[0],t[3],t[2],t[1],col);quad(b,a,t[0],t[1],col);quad(c,b,t[1],t[2],col);quad(e,c,t[2],t[3],col);quad(a,e,t[3],t[0],col);quad(a,b,c,e,col);}
+// Visual Remake: clipped corners and bevelled edges, batched into the existing meshes.
+function bevel(x,y,z,w,h,d,col,b=.035){
+ b=Math.min(b,w*.22,h*.23,d*.22);
+ const ring=(yy,ww,dd,cut)=>[[-ww/2+cut,-dd/2],[ww/2-cut,-dd/2],[ww/2,-dd/2+cut],[ww/2,dd/2-cut],[ww/2-cut,dd/2],[-ww/2+cut,dd/2],[-ww/2,dd/2-cut],[-ww/2,-dd/2+cut]].map(([a,c])=>[x+a,yy,z+c]);
+ const rings=[ring(y,w-b*2,d-b*2,b*.45),ring(y+b,w,d,b),ring(y+h-b,w,d,b),ring(y+h,w-b*2,d-b*2,b*.45)];
+ for(let j=0;j<3;j++)for(let i=0;i<8;i++){const k=(i+1)%8;quad(rings[j][k],rings[j][i],rings[j+1][i],rings[j+1][k],col);}
+ for(let i=1;i<7;i++){tri(rings[0][0],rings[0][i],rings[0][i+1],col);tri(rings[3][0],rings[3][i+1],rings[3][i],col);}
+}
+function limb(a,b,r1,r2,col,n=8){
+ const axis=norm(sub(b,a)),u=norm(cross(axis,Math.abs(axis[1])>.9?[1,0,0]:[0,1,0])),v=cross(axis,u);
+ const p=(c,r,i)=>add(c,add(mul(u,r*Math.cos(i*2*Math.PI/n)),mul(v,r*Math.sin(i*2*Math.PI/n))));
+ for(let i=0;i<n;i++){let j=i+1;quad(p(a,r1,j),p(a,r1,i),p(b,r2,i),p(b,r2,j),col);tri(b,p(b,r2,j),p(b,r2,i),col);}
+}
+function cone(x,y,z,r,h,col,n=10,rt=0){for(let i=0;i<n;i++){let a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n,p=[x+r*Math.cos(a),y,z+r*Math.sin(a)],q=[x+r*Math.cos(b),y,z+r*Math.sin(b)],t=[x+rt*Math.cos(a),y+h,z+rt*Math.sin(a)],s=[x+rt*Math.cos(b),y+h,z+rt*Math.sin(b)];quad(p,t,s,q,col);tri([x,y+h,z],s,t,col);}}
+let dynamicDetail=false;const coarseDevice=!!window.matchMedia?.('(pointer:coarse)').matches;
+const sphereTemplates=new Map();
+function ball(x,y,z,rx,ry,rz,col,n=10,r=6){
+ if(engine){
+  [n,r]=R.sphereDetail(n,r,graphicsMode,renderScale,coarseDevice,dynamicDetail);
+  const key=n+'x'+r;let t=sphereTemplates.get(key);if(!t){t=R.sphereTemplate(n,r);sphereTemplates.set(key,t);}
+  // Preserve the same ellipsoid surface and color; compute each smooth vertex once.
+  R.appendEllipsoid(mesh,meshNormals,t,x,y,z,rx,ry,rz,rgb(col));return;
+ }
+ const pt=(i,j)=>{let t=i*Math.PI/r,a=j*2*Math.PI/n;return[x+rx*Math.sin(t)*Math.cos(a),y+ry*Math.cos(t),z+rz*Math.sin(t)*Math.sin(a)]};
+ for(let i=0;i<r;i++)for(let j=0;j<n;j++)quad(pt(i,j),pt(i,j+1),pt(i+1,j+1),pt(i+1,j),col);
+}
+function disk(x,y,z,r,col){for(let i=0;i<16;i++){let a=i*Math.PI/8,b=(i+1)*Math.PI/8;tri([x,y,z],[x+r*Math.cos(b),y,z+r*Math.sin(b)],[x+r*Math.cos(a),y,z+r*Math.sin(a)],col,true);}}
+function tree(x,y,z,pine=false){
+ const p=(a,b,c)=>[x+a,y+b,z+c];
+ limb(p(0,-.06,0),p(-.035,.82,.02),.20,.135,'79513a',10);
+ limb(p(-.035,.82,.02),p(.05,1.52,-.04),.135,.06,'95613e',10);
+ for(let i=0;i<5;i++){const a=i*6.283/5;limb(p(Math.cos(a)*.29,.025,Math.sin(a)*.29),p(0,.27,0),.045,.105,'8e6041',7);}
+ if(pine){
+  for(let i=0;i<3;i++){const r=.57-i*.14,yy=y+.52+i*.43;
+   cone(x,yy,z,r,.79,['286c55','37845d','4c9c6a'][i],12,.025);
+   cone(x,yy+.075,z,r*.92,.66,['459561','59ad6c','75c57b'][i],12,.02);}
+ }else{
+  for(const [a,b,c] of [[-.36,1.23,.04],[.32,1.34,.08],[.02,1.46,-.27]])limb(p(0,.72,0),p(a,b,c),.075,.035,'96603c',7);
+  const crowns=[[-.28,1.28,.03,.35,'37864e'],[.27,1.34,.06,.36,'4ca05a'],[0,1.42,-.27,.36,'439655'],[0,1.47,.24,.35,'62b75f'],[-.14,1.73,0,.37,'70c66b'],[.24,1.69,-.04,.30,'81ce74']];
+  for(const [a,b,c,r,col] of crowns)ball(x+a,y+b,z+c,r,r*.94,r*.88,col,11,7);
+  for(let i=0;i<3;i++){let a=i*2.1;ball(x+Math.cos(a)*.30,y+1.50+(i%2)*.17,z+Math.sin(a)*.25,.18,.15,.17,'91d47d',8,5);}
+ }
+}
+function house(x,y,z){
+  bevel(x,y-.28,z,.94,.41,.94,'90949b');for(let i=0;i<5;i++)for(let side of [-1,1]){bevel(x-.36+i*.18,y-.09,z+side*.473,.16,.13,.035,i%2?'aeb3ba':'8995a2');bevel(x+side*.473,y-.09,z-.36+i*.18,.035,.13,.16,'a4acb5');}
+  bevel(x,y+.13,z,.88,.79,.88,'f2d8af');
+  for(let a of [-.40,.40])for(let b of [-.40,.40])bevel(x+a,y+.13,z+b,.11,.80,.11,'8a5736');
+  bevel(x,y+.16,z+.458,.86,.10,.045,'b18250');
+  bevel(x,y+.865,z+.458,.90,.055,.045,'8d5939');for(let side of [-1,1]){bevel(x+side*.455,y+.46,z,.045,.10,.89,'a7774d');bevel(x+side*.455,y+.56,z,.045,.25,.29,'835b3c');bevel(x+side*.484,y+.60,z,.025,.17,.21,'f9d68e');bevel(x+side*.502,y+.67,z,.018,.024,.22,'9b7149');}for(let j=0;j<4;j++)bevel(x-.075,y+.22+j*.16,z+.545,.25,.012,.014,'956039');
+  const a=[x-.57,y+.93,z-.57],b=[x+.57,y+.93,z-.57],c=[x+.57,y+.93,z+.57],d=[x-.57,y+.93,z+.57],e=[x,y+1.48,z-.57],f=[x,y+1.48,z+.57];
+  quad(a,d,f,e,'3162a9');quad(e,f,c,b,'3f78c6');tri(a,e,b,'e1c49b');tri(d,c,f,'eed3ab');
+  // Shingle courses sit slightly outside the roof, with no coplanar faces.
+  for(let side of [-1,1])for(let row=0;row<5;row++){
+    const u=row/5,v=(row+1)/5,xx=x+side*.57*u,xx2=x+side*.57*v,yy=y+1.50-.55*u,yy2=y+1.50-.55*v;
+    for(let k=0;k<6;k++){let zz=z-.56+k*.187,zz2=zz+.174;quad([xx,yy,zz],[xx2,yy2,zz],[xx2,yy2,zz2],[xx,yy,zz2],['4278ba','528bce','346bb1'][(row+k)%3]);}
+  }
+  bevel(x,y+1.46,z, .075,.065,1.16,'28528c');
+  bevel(x+.32,y+1.02,z-.18,.18,.49,.18,'a88d7e');bevel(x+.32,y+1.50,z-.18,.25,.08,.25,'817b79');
+  bevel(x-.075,y+.105,z+.47,.34,.80,.05,'805336');bevel(x-.075,y+.125,z+.505,.26,.735,.03,'ad7746');
+  bevel(x-.075,y+.075,z+.54,.37,.05,.16,'a4a4a1');ball(x+.015,y+.49,z+.54,.025,.025,.025,'f4c66b',7,4);
+  for(let wx of [.245,-.335]){
+    bevel(x+wx,y+.49,z+.47,.15,.23,.055,'795337');bevel(x+wx,y+.52,z+.505,.11,.17,.025,'ffd989');
+    bevel(x+wx,y+.52,z+.526,.020,.17,.016,'a06b44');bevel(x+wx,y+.59,z+.526,.11,.024,.016,'a06b44');
+  }
+  bevel(x+.34,y+.28,z+.52,.16,.13,.13,'ac7542');for(let i=0;i<3;i++)ball(x+.29+i*.045,y+.43,z+.52,.045,.04,.04,'e7b6f0',7,4);
+}
+function bridge(x,y,z){
+  const b=Math.max(0,y+.1);
+  for(let i=0;i<6;i++){const zz=z-.415+i*.166;bevel(x,b,zz,.94,.12,.155,['ad7542','c18c54','d09a62'][i%3]);for(let side of [-1,1])ball(x+side*.34,b+.124,zz,.019,.008,.019,'63504a',6,3);}for(let side of [-1,1])for(let dz of [-.32,.32])bevel(x+side*.35,b-.48,z+dz,.13,.48,.13,'76583d');
+  for(let side of [-1,1]){
+    bevel(x+side*.43,b-.06,z,.09,.13,.98,'795438');
+    bevel(x+side*.43,b+.32,z,.075,.09,.98,'ab7846');
+    for(let dz of [-.39,.39]){bevel(x+side*.43,b,z+dz,.12,.48,.12,'8c5c37');bevel(x+side*.43,b+.47,z+dz,.15,.06,.15,'d9aa67');}
+  }
+}
+function fence(x,y,z){
+ for(const a of [-.39,.39]){bevel(x+a,y,z,.15,.69,.15,'9a663f',.025);bevel(x+a,y+.63,z,.19,.09,.19,'d0a16c',.025);for(const h of [.25,.49])ball(x+a,y+h,z+.078,.025,.025,.012,'5c5350',6,4);}
+ for(const h of [.21,.45])bevel(x,y+h,z,.69,.11,.09,'c28c57',.018);
+}
+function portal(x,y,z){
+  box(x,y,z,.98,.14,.58,'9ca5b3');
+  const cy=y+.85,cz=z,outer=.51,inner=.36;
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8+.025,b=(i+1)*Math.PI/8-.025;
+    const p=(r,t,d)=>[x+Math.cos(t)*r,cy+Math.sin(t)*r,cz+d];
+    quad(p(outer,a,.13),p(outer,b,.13),p(inner,b,.13),p(inner,a,.13),i%2?'919eb5':'b2bbcb');
+    quad(p(outer,b,-.13),p(outer,a,-.13),p(inner,a,-.13),p(inner,b,-.13),'718197');
+    quad(p(outer,a,-.13),p(outer,b,-.13),p(outer,b,.13),p(outer,a,.13),'8390a7');
+    quad(p(inner,b,-.13),p(inner,a,-.13),p(inner,a,.13),p(inner,b,.13),'5e82a8');
+    if(i%4===0)ball(x+Math.cos((a+b)/2)*.44,cy+Math.sin((a+b)/2)*.44,z+.155,.055,.055,.024,'65eaff',8,5);
+    tri([x,cy,z+.02],p(inner-.014,a,.02),p(inner-.014,b,.02),i%2?'27c1ed':'55e5f7',true);
+  }
+  box(x-.40,y+.12,z,.18,.48,.35,'a0a9ba');box(x+.40,y+.12,z,.18,.48,.35,'a0a9ba');
+}
+function rock(x,y,z){
+ // Broken, angular stone surfaces with contrasting strata and soft moss.
+ const stone=(xx,yy,zz,rx,h,rz,rot)=>{
+  const rings=[[-.02,.72],[h*.28,1],[h*.76,.78],[h,.48]].map(([v,s],j)=>Array.from({length:7},(_,i)=>{const a=i*6.283/7+rot+j*.10,k=1+.09*Math.sin(i*3.1+j);return[xx+Math.cos(a)*rx*s*k,yy+v,zz+Math.sin(a)*rz*s*k];}));
+  const colors=['77839a','9ca9bb','b0bbca','8796aa','69798e','a1aebf','8c9bb0'];
+  for(let j=0;j<3;j++)for(let i=0;i<7;i++){let k=(i+1)%7;quad(rings[j][k],rings[j][i],rings[j+1][i],rings[j+1][k],colors[(i+j*2)%7]);}
+  for(let i=1;i<6;i++)tri(rings[3][0],rings[3][i+1],rings[3][i],'b9c4ce');
+ };
+ stone(x-.11,y,z,.32,.61,.32,.25);stone(x+.23,y,z+.10,.23,.36,.25,1.2);
+ ball(x-.18,y+.56,z-.035,.13,.04,.12,'6a9c5d',8,4);
+ ball(x+.24,y+.32,z+.11,.11,.035,.10,'83ae6d',8,4);
+}
+function flag(x,y,z,col){box(x,y,z,.05,1.45,.05,'e4e6d9');quad([x,y+1.4,z],[x+.48,y+1.27,z],[x+.48,y+1.0,z],[x,y+1.05,z],col,true);}
+function crystal(x,y,z){
+ const ring=(yy,r)=>Array.from({length:6},(_,i)=>[x+Math.cos(i*Math.PI/3)*r,yy,z+Math.sin(i*Math.PI/3)*r]);
+ const a=ring(y+.06,.07),b=ring(y+.22,.18),c=ring(y+.44,.15),colors=['db9235','ffce57','f8ad39','ffe7a0','efb94d','f8d477'];
+ for(let i=0;i<6;i++){let j=(i+1)%6;quad(a[j],a[i],b[i],b[j],colors[i]);quad(b[j],b[i],c[i],c[j],colors[(i+2)%6]);tri(c[j],c[i],[x,y+.64,z],colors[(i+3)%6]);}
+}
+function shrub(x,y,z){ball(x,y+.16,z,.18,.14,.16,'5dcf73',7,4);ball(x-.09,y+.15,z+.08,.12,.11,.12,'82ea84',6,4);ball(x+.11,y+.16,z-.05,.11,.10,.11,'49b95f',6,4);}
+function cloud(x,y,z,s=1){ball(x,y,z,1.5*s,.60*s,.85*s,'f8fdff',10,5);ball(x+1.05*s,y+.15*s,z+.1*s,1.1*s,.52*s,.72*s,'ffffff',10,5);ball(x-.95*s,y+.12*s,z-.08*s,1.0*s,.48*s,.65*s,'eef9ff',9,5);}
+const T=window.WFTerrain,O=window.WFObjects,S=window.WFScale,C=window.WFCombat,E=window.WFEnemies,D=window.WFNpcs,Q=window.WFQuests,I=window.WFInventory,L=window.WFLogic,A=window.WFAdventures,R=window.WFRuntime,M=window.WFMenu;
+const N=23,H=11,STEP=.45,WATER=T.WATER,version=1;
+const groundTypes=['grass','dirt','sand','stone','water','snow','mud'];
+const objects=['fence','portal','flower','torch','arch','chest','spring','','tree','pine','rock','block','house','bridge','crystal','goal','checkpoint','spikes','enemy','switch','gate','platform','npc','loot'];
+const categories={"Terræn":[["raise","⛰","Hæv"],["lower","⛏","Sænk"],["flatten","▱","Planér"],["smooth","〰","Udglat"],["land","↑","Dræn / land"],["grass","🌿","Græs"],["dirt","🟫","Jordsti"],["sand","🟨","Sand"],["stone","◼","Stenbund"],["water","💧","Vand"],["snow","❄","Sne"],["mud","🟤","Mudder"]],"Natur":[["tree","🌳","Løvtræ"],["pine","🌲","Grantræ"],["rock","🪨","Klippe"],["flower","✿","Blomster"],["bush","🌿","Busk"],["mushroom","🍄","Svampe"]],"Bygninger":[["house","🏠","Hus"],["block","🧱","Blok"],["bridge","🪵","Bro"],["fence","🪚","Hegn"],["arch","⛩","Bue"],["ruin","🏛","Tempelruin"]],"Dekoration":[["torch","🔥","Fakkel"],["chest","🎁","Kiste"],["barrel","🛢","Tønde"],["lantern","🏮","Lanterne"],["stall","⛺","Markedsbod"]],"Spillogik":[["crystal","💎","Krystal"],["loot","🪙","Genstande / loot"],["goal","🚩","Mål"],["spawn","👤","Start"],["checkpoint","🏳","Checkpoint"],["spikes","⚠","Fælde"],["enemy","👾","Fjende"],["npc","💬","NPC / samtale"],["switch","🔘","Kontakt"],["gate","🚪","Port"],["platform","↕","Platform"],["spring","↑","Springplade"]],"Special":[["portal","🌀","Portal"]],"Redigér":[["select","↖","Vælg objekt"],["move","↔","Flyt objekt"],["erase","✕","Slet objekt"],["sample","◉","Pipette"]]};
+let world,mode='build',category='Natur',tool='tree',brush=1.5,brushStrength=.65,brushSoft=.75,editorInput='edit',selectedId=null,draft=null,placementRot=0,placementScale=1,snapObjects=false,randomNature=false,panX=0,panZ=0,yaw=.65,pitch=.65,zoom=1,cam=null,hover=null,history=[],future=[],held={},player,taken=new Set(),unlocked=false,checkpoint,won=false,elapsed=0,health=3,noticePause=false,dirty=false,channel=1,channels=new Set(),opened=new Set(),currentId='',remotePlayers=[],playWorldId='',rewarded=false;
+let combat=C.createCombat([]),weapon='sword',enemyTemplate=E.config(),npcTemplate=D.config(),npcStates=new Map(),dialogSession=null,dialogVisits=new Set(),dialogAnswers=new Map(),nearNPC=null,quests=new Map(),visitedAreas=new Set(),questOpen=false,bag=I.createInventory(),inventoryOpen=false,chestTemplate=I.loot({},true),lootTemplate=I.loot({gold:5}),logic=L.createRuntime(),switchVisits=new Set(),logicDraft=null,logicUntil=0;
+const valid=(x,z)=>Number.isInteger(x)&&Number.isInteger(z)&&Math.abs(x)<=H&&Math.abs(z)<=H, idx=(x,z)=>(z+H)*N+x+H, cell=(x,z)=>world.cells[idx(x,z)], height=t=>t.ground==='water'?WATER:t.h*STEP, key=(x,z)=>`${x},${z}`, clone=v=>JSON.parse(JSON.stringify(v));
+function baseWorld(demo){let w={schema:version,name:demo?'The Emerald Isles':'Min nye verden',mission:'collect',hero:'adventurer',outfit:'blue',skin:'sand',hair:'brown',hat:'cap',spawn:{x:-7,z:5},cells:[]};for(let z=-H;z<=H;z++)for(let x=-H;x<=H;x++){let d=Math.hypot(x*.94,z);let g=demo&&d>10.9?'water':'grass',h=demo&&g!=='water'&&d<4&&z<0?Math.max(0,Math.round((4-d)*.75)):0;w.cells.push({ground:g,h,obj:'',channel:1});}if(demo){const t=(x,z)=>w.cells[idx(x,z)],o=(x,z,obj)=>{t(x,z).obj=obj};for(let x=-8;x<=8;x++)t(x,3).ground='dirt';for(let z=-7;z<=6;z++)t(4,z).ground='dirt';for(let z=-6;z<=1;z++)for(let x=-8;x<=-5;x++){t(x,z).ground='water';t(x,z).h=0;}for(let z=-6;z<=1;z++)t(-6,z).obj='bridge';[[-8,4],[-7,7],[-4,7],[-2,5],[1,6],[6,5],[8,2],[6,-4],[2,-7],[-2,-8],[-4,-3]].forEach(([x,z],i)=>o(x,z,i%3?'tree':'pine'));o(-3,4,'house');o(6,1,'house');o(-2,-3,'rock');o(3,0,'block');o(3,-1,'block');o(-4,1,'checkpoint');o(1,3,'switch');o(4,-3,'gate');o(2,-4,'enemy');o(5,0,'spikes');o(0,-2,'platform');[[-6,3],[-1,3],[4,2],[1,-1],[4,-5]].forEach(([x,z])=>o(x,z,'crystal'));o(4,-7,'goal');o(7,-7,'portal');o(-4,5,'fence');o(-3,5,'flower');o(7,2,'flower');o(5,5,'fence');o(6,5,'fence');t(8,5).ground='sand';t(9,5).ground='sand';t(8,6).ground='sand';}return w;}
+function validate(w){if(!w||![1,2].includes(w.schema)||!Array.isArray(w.cells)||w.cells.length!==N*N||!w.spawn||!O.bounds(w.spawn.x,w.spawn.z)||(w.schema===1&&!valid(w.spawn.x,w.spawn.z)))throw Error('Ugyldig eller inkompatibel verden.');if(!w.cells.every(t=>t&&groundTypes.includes(t.ground)&&Number.isInteger(t.h)&&t.h>=-1&&t.h<=7&&objects.includes(t.obj)))throw Error('Verdens terræn eller objekter er ugyldige.');const sp=w.cells[idx(clamp(Math.round(w.spawn.x),-H,H),clamp(Math.round(w.spawn.z),-H,H))];if(w.placed===undefined&&(sp.obj||(w.schema===1&&sp.ground==='water')))throw Error('Startfelt skal være frit og tørt.');const clean={schema:1,name:String(w.name||'Min verden').slice(0,60),mission:['collect','finish','switches','time'].includes(w.mission)?w.mission:'collect',hero:w.hero==='builder'?'builder':'adventurer',heroScale:S.heroScale(w.heroScale),weapon:C.weaponKey(w.weapon||(w.hero==='builder'?'hammer':'sword')),bothWeapons:w.bothWeapons!==false,logic:L.normalize(w.logic),skin:['sand','amber','umber'].includes(w.skin)?w.skin:'sand',hair:['brown','black','gold','pink'].includes(w.hair)?w.hair:'brown',hat:['cap','none','crown'].includes(w.hat)?w.hat:'cap',outfit:['blue','green','red','purple'].includes(w.outfit)?w.outfit:'blue',spawn:{...w.spawn},cells:w.cells.map(t=>({ground:t.ground,h:t.h,obj:w.schema===1&&t.ground==='water'&&t.obj!=='bridge'?'':t.obj,channel:[1,2,3,4].includes(t.channel)?t.channel:1}))};if(w.schema===2){clean.schema=2;clean.terrain=T.validateTerrain(w.terrain);}if(w.placed!==undefined)clean.placed=w.placed;const next=O.migrate(T.migrate(clean));if(T.heightAt(next,next.spawn.x,next.spawn.z)<=WATER+.04)throw Error('Startpositionen ligger under vand.');return next;}
+// Preview data is isolated; existing 1.2 data can be read but is not overwritten.
+const storage=window.WFStorage;
+let recoveredId='',recoveryLoaded=false,revision=0,autoTimer=null,saving=false,autoPending=false;
+function load(){
+ const draft=storage.get('wf-recovery',null);
+ if(draft?.world){try{const w=validate(draft.world);recoveredId=draft.id||'';recoveryLoaded=true;return w;}catch(err){console.warn('Invalid recovery draft',err);}}
+ const saved=storage.get('worldforge-v1-current',null);
+ if(saved){try{return validate(saved);}catch(err){console.warn('Invalid saved world',err);}}
+ try{const old=JSON.parse(localStorage.getItem('worldforge-v02'));if(old)return validate(old);}catch{}
+ return freshDemo();
+}
+function saveLabel(text){$('saveState').textContent=text;}
+function markDirty(){dirty=true;revision++;saveLabel('Ikke gemt');}
+function snapshot(){return {world:clone(world),id:currentId};}
+function restoreSnapshot(s){world=s.world;currentId=s.id||'';playWorldId='';clearObjectSelection();}
+function scheduleRecovery(){if(!dirty||mode!=='build')return;autoPending=true;clearTimeout(autoTimer);autoTimer=setTimeout(()=>flushRecovery(),1000);}
+async function flushRecovery(force=false){
+ clearTimeout(autoTimer);autoTimer=null;if(!R.shouldRecover(dirty,autoPending,world,mode,force))return;autoPending=false;
+ const rev=revision,record={world:clone(world),id:currentId,updated:Date.now()};
+ // Synchronous emergency checkpoint before Safari can suspend the tab.
+ if(force)storage.checkpointRecovery?.(record);
+ const ok=await storage.write({'wf-recovery':record});
+ if(revision===rev&&dirty)saveLabel(ok?'Kladde sikret lokalt':'Kladde ikke gemt – eksportér JSON');if(ok&&!$('hubPanel').hidden)$('recoverDraft').hidden=false;
+}
+
+function freshDemo(){const w=T.addDemoRelief(validate(baseWorld(true)));const accents=[['stall',-6.2,3.8,15,1.15],['barrel',-5.4,3.8,10,.85],['lantern',-2.2,3.7,0,1.15],['lantern',6.3,3.7,0,1.15],['mushroom',-7.4,-3.8,45,1.2],['bush',-6.6,-4.2,30,1.05],['ruin',7.4,-5.7,20,1.1],['mushroom',6.3,-4.5,50,.9]];for(let i=0;i<accents.length;i++){const [obj,x,z,rotation,scale]=accents[i],o={id:'env-demo-'+i,obj,x,z,rotation,scale,channel:1};if(!O.placement(w,o,(x,z)=>T.heightAt(w,x,z),WATER)&&!w.placed.some(q=>O.contains(q,x,z,.5)))w.placed.push(o);}return w;}
+function status(s){$('status').textContent=s;if(!$('hubPanel').hidden)$('menuStatus').textContent=s;}
+function remember(){history.push(snapshot());if(history.length>24)history.shift();future=[];markDirty();}
+function changed(s){rebuild();sync();status(s);scheduleRecovery();}
+function sync(){syncObjectPanel();$('logicCount').textContent=(world.logic||[]).length+' forbindelser';$('openLogic').disabled=mode!=='build';$('quickLogic').hidden=mode!=='build'; $('worldtitle').textContent=world.name;$('worldname').value=world.name;$('mission').value=world.mission;$('outfit').value=world.outfit;$('hero').value=world.hero||'adventurer';$('heroScale').value=String(world.heroScale);$('startingWeapon').value=world.weapon;$('bothWeapons').value=String(world.bothWeapons);syncInventoryHUD();$('combatHud').hidden=mode!=='play';$('weaponSwap').textContent=C.WEAPONS[weapon].name+' ↔';$('combatCount').textContent=combat.defeated+' / '+combat.enemies.size+' fjender';for(const k of ['skin','hair','hat'])$(k).value=world[k]||({skin:'sand',hair:'brown',hat:'cap'})[k];$('undo').disabled=!history.length||mode==='play';$('redo').disabled=!future.length||mode==='play';$('quickUndo').disabled=$('undo').disabled;$('quickRedo').disabled=$('redo').disabled;syncStats();syncQuestHUD();$('objective').textContent=mode==='build'?'Skab, test og gem din egen verden.':({collect:'Saml alle krystaller og find det røde flag.',finish:'Find det røde flag.',switches:'Aktivér alle kontaktkanaler og find flaget.',time:'Find flaget inden 60 sekunder.'})[world.mission]+(mode==='play'&&!Q.mainComplete(quests)?' · Aflever alle hovedmissioner.':'');}
+let statsSignature='';
+function syncStats(){const count=world.placed.filter(t=>t.obj==='crystal').length,items=mode==='play'?[`💎 ${taken.size} / ${count}`,`♥ ${health}`,`${Math.floor(elapsed)} sek.`,`Kontakter ${channels.size} / ${new Set(world.placed.filter(t=>t.obj==='switch').map(t=>t.channel||1)).size}`]:['Organisk terræn',`${world.placed.length} objekter`,`${count} krystaller`],signature=items.join('|');if(signature===statsSignature)return;statsSignature=signature;$('stats').replaceChildren();for(const text of items){const el=document.createElement('span');el.textContent=text;$('stats').append(el);}}
+// Cached 3D geometry previews. No additional GPU context or remote images.
+const thumbnailCache=new Map();
+function makeThumbnail(kind){
+ if(thumbnailCache.has(kind))return thumbnailCache.get(kind);
+ if(!O.KINDS.includes(kind))return null;
+ const oldMesh=mesh,oldNormals=meshNormals;
+ try{
+ mesh=[];meshNormals=[];
+ const o={obj:kind,x:0,z:0,rotation:0,scale:1,channel:1};
+ renderObj(o,0,0,0);drawMoving(o,0,0,0,0,true);
+ const data=mesh,ns=meshNormals; if(!data.length)return null;
+ const cv=document.createElement('canvas');cv.width=144;cv.height=112;
+ const ctx=cv.getContext('2d');if(!ctx)return null;
+ const points=[],triangles=[];let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+ const yaw=.68,pitch=.36,c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ for(let i=0;i<data.length;i+=6){const x=data[i],y=data[i+1],z=data[i+2],d=x*s+z*c,u=x*c-z*s,v=y*cp-d*sp;
+ points.push([u,v,d*cp+y*sp]);minX=Math.min(minX,u);maxX=Math.max(maxX,u);minY=Math.min(minY,v);maxY=Math.max(maxY,v);}
+ const scale=Math.min(122/Math.max(.01,maxX-minX),92/Math.max(.01,maxY-minY)),cx=(maxX+minX)/2,cy=(maxY+minY)/2;
+ for(let i=0;i<points.length;i+=3){
+ const a=points[i],b=points[i+1],c=points[i+2],area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ if(Math.abs(area)<1e-8)continue;
+ const j=i*6;let shade=1;
+ if(engine&&ns.length){const n=i*3;shade=.70+.30*Math.max(0,ns[n]*-.38+ns[n+1]*.82+ns[n+2]*.42);}
+ const col=[data[j+3],data[j+4],data[j+5]].map(v=>Math.round(Math.min(1,v*shade+.045)*255));
+ triangles.push({i,depth:(a[2]+b[2]+c[2])/3,col:'rgb('+col.join(',')+')'});
+ }
+ triangles.sort((a,b)=>a.depth-b.depth);
+ ctx.clearRect(0,0,144,112);ctx.fillStyle='#08091638';ctx.beginPath();ctx.ellipse(72,101,39,7,0,0,Math.PI*2);ctx.fill();
+ for(const t of triangles){ctx.fillStyle=t.col;ctx.strokeStyle=t.col;ctx.lineWidth=.45;ctx.beginPath();for(let j=0;j<3;j++){const p=points[t.i+j],x=72+(p[0]-cx)*scale,y=55-(p[1]-cy)*scale;if(j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.closePath();ctx.fill();ctx.stroke();}
+ const url=cv.toDataURL('image/png');thumbnailCache.set(kind,url);return url;
+ }catch(err){console.warn('Miniature unavailable',kind,err);return null;}finally{mesh=oldMesh;meshNormals=oldNormals;}
+}
+function renderTools(){
+ const tabs=$('categories'),tools=$('tools'),query=$('assetSearch').value.trim().toLocaleLowerCase('da');
+ tabs.replaceChildren();tools.replaceChildren();
+ for(const name of Object.keys(categories)){const btn=document.createElement('button');btn.textContent=name;btn.classList.toggle('active',name===category&&!query);btn.setAttribute('aria-pressed',String(name===category&&!query));btn.onclick=()=>{finishStroke();clearObjectSelection();$('assetSearch').value='';category=name;tool=categories[name][0][0];setEditorInput('edit');renderTools();};tabs.append(btn);}
+ const items=query?Object.entries(categories).flatMap(([cat,items])=>items.map(v=>[...v,cat])).filter(([id,icon,label,cat])=>(id+' '+label+' '+cat).toLocaleLowerCase('da').includes(query)):categories[category].map(v=>[...v,category]);
+ $('assetCount').textContent=items.length+' værktøjer';
+ if(!items.length){const p=document.createElement('p');p.className='empty-assets';p.textContent='Ingen match. Prøv en anden søgning.';tools.append(p);}
+ for(const [id,icon,label,cat] of items){
+ const btn=document.createElement('button');btn.dataset.tool=id;btn.classList.toggle('active',tool===id);btn.setAttribute('aria-pressed',String(tool===id));btn.title=label;
+ const art=document.createElement('span');art.className='asset-art';const url=makeThumbnail(id);
+ if(url){const img=document.createElement('img');img.src=url;img.alt='';img.draggable=false;art.append(img);}else{const span=document.createElement('span');span.className='symbol';span.textContent=icon;art.append(span);if(T.PAINT_KINDS.includes(id))art.dataset.material=id;}
+ const text=document.createElement('span');text.className='asset-label';text.textContent=label;btn.append(art,text);
+ btn.onclick=()=>{finishStroke();if(!['move','select','erase','sample'].includes(id))clearObjectSelection();tool=id;category=cat;setEditorInput('edit');syncObjectPanel();renderTools();status(label+' valgt');if(isCompactEditor())setDrawer(null);};tools.append(btn);
+ }
+ syncObjectPanel();
+}
+function channelColor(n){return ['f7a94b','55aef8','72da85','c792f5'][(n||1)-1]||'f7a94b';}
+function platformLift(o){return L.lift(logic,o.id,elapsed);}
+function gateOpen(o){return mode==='play'?L.gateOpen(logic,o.id,o.channel,channels):channels.has(o.channel||1);}
+function enemyActive(o){return mode!=='play'||!logic.inactive.has(o.id);}
+function environmentProp(t,x,y,z){
+ switch(t){
+ case'bush':for(let i=0;i<5;i++){const a=i*2.4;ball(x+Math.cos(a)*.19,y+.22+(i%2)*.08,z+Math.sin(a)*.19,.25,.24,.25,['469a54','64b45b','85cc65'][i%3],10,6);}for(let i=0;i<5;i++){let a=i*2.3;ball(x+Math.cos(a)*.31,y+.30,z+Math.sin(a)*.31,.045,.045,.045,'d76b90',7,4);}break;
+ case'mushroom':for(let i=0;i<3;i++){let a=i*2.1,xx=x+Math.sin(a)*.16,zz=z+Math.cos(a)*.16,r=.12+i*.036;cone(xx,y,zz,.044,.18+i*.06,'f0d7b4',10,.034);ball(xx,y+.19+i*.06,zz,r,r*.56,r,'c46a52',12,7);for(let j=0;j<4;j++){let a=j*1.57+i;ball(xx+Math.cos(a)*r*.55,y+.19+i*.06+r*.45,zz+Math.sin(a)*r*.55,.027,.014,.026,'fff0d9',6,3);}}break;
+ case'barrel':cone(x,y,z,.22,.11,'a97342',16,.27);cone(x,y+.11,z,.27,.39,'b78850',16,.27);cone(x,y+.50,z,.27,.12,'9e6d3d',16,.22);for(let v of [.12,.44])cone(x,y+v,z,.283,.048,'526476',16,.283);disk(x,y+.625,z,.21,'c49a61');break;
+ case'lantern':bevel(x,y,z,.24,.09,.24,'8f99a5');cone(x,y+.09,z,.08,.91,'72513a',12,.055);bevel(x,y+.94,z,.25,.075,.25,'586278');bevel(x,y+1.015,z,.18,.18,.18,'ffd17b');for(let a of [-1,1])for(let b of [-1,1])bevel(x+a*.095,y+1.0,z+b*.095,.025,.22,.025,'69594e');cone(x,y+1.22,z,.19,.12,'62728a',4,.04);break;
+ case'stall':for(let a of [-1,1])for(let b of [-1,1])bevel(x+a*.5,y-.1,z+b*.38,.10,1.45,.10,'936039');bevel(x,y+.49,z,.99,.14,.76,'c29460');bevel(x,y+.12,z+.37,.99,.40,.10,'ad794a');for(let i=0;i<8;i++){const xx=x-.57+i*.16,col=i%2?'f0c16d':'b56b91';quad([xx,y+1.43,z-.48],[xx+.155,y+1.43,z-.48],[xx+.155,y+1.24,z+.50],[xx,y+1.24,z+.50],col);bevel(xx+.077,y+1.11,z+.48,.155,.13,.035,col);}for(let i=0;i<5;i++)ball(x-.35+i*.17,y+.68,z+.10,.07,.07,.07,i%2?'d86c4e':'82b95a',8,5);break;
+ case'ruin':for(let i=0;i<2;i++){let xx=x+(i? .30:-.30);bevel(xx,y-.19,z,.32,.28,.54,'9da6ac');for(let j=0;j<(i?3:5);j++){bevel(xx+(j%2?.02:-.02),y+.09+j*.24,z,.27,.225,.36,['a5b1b8','bac4c8','94a1ab'][j%3]);if(j%2===0)ball(xx-.08,y+.28+j*.24,z+.18,.10,.035,.07,'6b9c5c',8,4);}}bevel(x-.12,y+1.31,z,.45,.17,.42,'b8c5c9');break;
+ }
+}
+function renderObj(t,x,z,y){switch(t.obj){case'bush':case'mushroom':case'barrel':case'lantern':case'stall':case'ruin':environmentProp(t.obj,x,y,z);break;case'tree':tree(x,y,z);break;case'pine':tree(x,y,z,true);break;case'rock':rock(x,y,z);break;case'block':bevel(x,y,z,.94,.88,.94,'879bb0',.075);bevel(x,y+.76,z,.90,.12,.90,'b9c9d6',.035);for(const a of [-1,1]){bevel(x+a*.35,y+.10,z+.465,.12,.52,.025,'aebdcc',.008);}break;case'house':house(x,y,z);break;case'bridge':bridge(x,y,z);break;case'fence':fence(x,y,z);break;case'portal':portal(x,y,z);break;case'goal':flag(x,y,z,'f66658');break;case'checkpoint':flag(x,y,z,'79d5fa');break;case'spikes':box(x,y,z,.8,.07,.8,'747988');for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)cone(x+i*.23,y+.07,z+j*.23,.085,.29,'dbdce2',5);break;case'switch':disk(x,y+.025,z,.35,'415a75');disk(x,y+.04,z,.25,channels.has(t.channel||1)?'76efb0':channelColor(t.channel));break;case'gate':if(mode==='build'||!gateOpen(t)){box(x-.42,y,z,.13,1.5,.75,'876846');box(x+.42,y,z,.13,1.5,.75,'876846');box(x,y+1.4,z,.95,.15,.75,'d2a664');for(let i=-2;i<=2;i++)box(x+i*.16,y,z,.065,1.4,.15,channelColor(t.channel));}break;case'flower':for(let i=0;i<4;i++){const a=i*2.1,xx=x+Math.sin(a)*.26,zz=z+Math.cos(a)*.26;box(xx,y,zz,.025,.20,.025,'43864c');for(let k=0;k<5;k++){const a=k*Math.PI*2/5;ball(xx+Math.cos(a)*.062,y+.22,zz+Math.sin(a)*.062,.056,.031,.056,i%2?'fff3dc':'e7a9ef',6,4);}ball(xx,y+.244,zz,.047,.03,.047,'ffd95e',7,4);}break;case'torch':bevel(x,y,z,.13,.74,.13,'8f603d',.02);cone(x,y+.66,z,.105,.17,'505967',10,.17);cone(x,y+.81,z,.17,.055,'c99a53',10,.17);ball(x,y+.93,z,.12,.17,.11,'ef8d36',9,6);ball(x,y+.91,z+.035,.07,.12,.07,'ffdf7b',8,5);break;case'arch':for(const a of [-1,1]){bevel(x+a*.32,y,z,.27,.15,.42,'74889c',.035);for(let i=0;i<4;i++)bevel(x+a*.32,y+.15+i*.245,z,.22,.235,.34,i%2?'a4b3bd':'b9c7ce',.025);}bevel(x,y+1.13,z,.91,.22,.40,'c7d4da',.045);bevel(x,y+1.17,z+.21,.16,.15,.035,'e7b961',.015);break;case'chest':case'loot':break;case'spring':disk(x,y+.04,z,.42,'53739a');cone(x,y+.04,z,.27,.15,'7bc5ff',8,.23);disk(x,y+.20,z,.24,'d3fcff');break;}}
+// Exactly one horizontal surface per cell. Sidewalls exist only where the neighbour is lower.
+// Heightfield meshes replace all individual terrain boxes.
+let flatGround=null;
+function heightMeshLegacy(data){
+  const {positions:p,colors:c,indices}=data;
+  for(let k=0;k<indices.length;k+=3){
+    const ids=[indices[k],indices[k+1],indices[k+2]],a=ids.map(i=>Array.from(p.subarray(i*3,i*3+3)));
+    const n=norm(cross(sub(a[1],a[0]),sub(a[2],a[0]))),shade=.82+.18*Math.max(0,dot(n,light));
+    for(let i=0;i<3;i++){const j=ids[i]*3;mesh.push(...a[i],c[j]*shade,c[j+1]*shade,c[j+2]*shade);}
+  }
+}
+function objectY(t,x=t.x,z=t.z){return t.obj==='bridge'?Math.max(0,T.heightAt(world,x,z)+.1)-.1:Math.max(T.heightAt(world,x,z),t.obj==='checkpoint'?WATER+.02:-2.5);}
+// All mesh parts, including normals, use the same local transform as collision.
+function transformed(o,draw){const start=mesh.length,nstart=meshNormals.length,y=objectY(o),a=o.rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),k=o.scale;draw(0,y,0);for(let i=start;i<mesh.length;i+=6){const x=mesh[i]*k,z=mesh[i+2]*k;mesh[i]=o.x+x*c+z*s;mesh[i+1]=y+(mesh[i+1]-y)*k;mesh[i+2]=o.z-x*s+z*c;}for(let i=nstart;i<meshNormals.length;i+=3){const x=meshNormals[i],z=meshNormals[i+2];meshNormals[i]=x*c+z*s;meshNormals[i+2]=-x*s+z*c;}}
+function drawNPC(o,x,y,z,now,preview){
+ const cfg=D.config(o.npc),look=D.LOOKS[cfg.look],state=!preview&&mode==='play'?npcStates.get(o.id):null;
+ const stride=state?.walking?Math.sin(now*.012)*.045:0;
+ for(const a of [-1,1]){box(x+a*.075,y+.025,z+stride*a,.105,.18,.12,'4e4963');box(x+a*.075,y,z+.035+stride*a,.12,.065,.16,'745138');ball(x+a*.177,y+.33,z-stride*a,.055,.12,.055,look.coat,8,5);ball(x+a*.177,y+.24,z-stride*a,.049,.048,.045,look.skin,7,4);}
+ ball(x,y+.34,z,.15,.18,.12,look.coat,10,6);bevel(x,y+.23,z,.25,.045,.22,'72513e',.01);bevel(x,y+.23,z+.118,.075,.06,.03,look.trim,.012);for(const a of [-1,1]){ball(x+a*.15,y+.43,z,.065,.065,.065,look.coat,8,5);ball(x+a*.16,y+.61,z,.038,.06,.034,look.skin,8,5);bevel(x+a*.065,y+.32,z+.116,.025,.13,.025,look.trim,.006);}
+ ball(x,y+.61,z,.158,.17,.145,look.skin,12,8);ball(x,y+.71,z-.025,.163,.095,.15,look.hair,10,6);
+ for(const a of [-1,1]){ball(x+a*.054,y+.63,z+.133,.021,.027,.014,'f7f5e8',7,4);ball(x+a*.054,y+.63,z+.147,.012,.017,.007,'354157',6,4);}
+ ball(x,y+.59,z+.143,.025,.025,.024,look.skin,7,4);for(const a of [-1,1]){bevel(x+a*.054,y+.674,z+.137,.052,.016,.018,look.hair,.004);ball(x+a*.050,y+.637,z+.153,.006,.007,.004,'ffffff',5,3);}bevel(x,y+.552,z+.139,.055,.014,.017,'9b5849',.004);
+ if(cfg.look==='merchant'){cone(x,y+.746,z,.195,.09,look.coat,12,.11);box(x,y+.35,z-.13,.22,.24,.12,'ac7c4c');}
+ else if(cfg.look==='ranger'){cone(x,y+.72,z,.18,.17,look.coat,12,.025);ball(x+.13,y+.44,z-.12,.06,.15,.06,look.trim,8,5);}
+ else{box(x,y+.46,z+.104,.23,.045,.06,look.trim);box(x,y+.28,z-.14,.22,.20,.10,'93643f');}
+ if(!preview){const cy=y+.99,quest=quests.get(o.id),clr=quest?.state==='ready'?'87f5a1':quest?.state==='active'?'82d4ff':quest?.state==='complete'?'b0a7c3':'ffe5a0';ball(x,cy,z,.10,.08,.08,clr,8,5);for(let i=-1;i<=1;i++)ball(x+i*.039,cy,z+.068,.015,.015,.012,'765689',6,3);}
+}
+function drawMoving(o,x,y,z,now,preview=false){if(o.obj==='chest'){const open=!preview&&mode==='play'&&opened.has(o.id);bevel(x,y,z,.6,.28,.42,'9a6038',.045);bevel(x,y+.28,z,.63,.065,.45,'d3a153',.015);for(const a of [-1,1]){bevel(x+a*.20,y+.04,z+.215,.075,.22,.035,'687b8f',.012);ball(x+a*.20,y+.09,z+.237,.02,.02,.012,'e8c67f',6,4);}if(open){box(x,y+.33,z-.19,.63,.29,.07,'dba95b');box(x,y+.34,z-.146,.48,.21,.014,'78523d');}else{bevel(x,y+.34,z,.63,.13,.45,'b77f44',.04);for(const a of [-1,1])bevel(x+a*.20,y+.35,z,.075,.125,.46,'d6ad66',.016);}bevel(x,y+.14,z+.225,.14,.14,.045,'e9c779',.02);ball(x,y+.20,z+.255,.023,.032,.012,'534337',7,4);}if(o.obj==='loot'&&(preview||mode!=='play'||!opened.has(o.id))){const q=I.loot(o.loot),yy=y+.16+Math.sin(now*.004+o.x)*.055;if(q.weapon!=='none'){box(x,yy,z,.07,.29,.07,'926442');if(q.weapon==='hammer')box(x,yy+.26,z,.29,.15,.13,'a7b9d1');else{box(x,yy+.24,z,.095,.25,.035,'d9ebf6');box(x,yy+.21,z,.24,.055,.08,'efc16b');}}else if(q.potion){ball(x,yy+.09,z,.13,.14,.13,'ec79a6',10,7);box(x,yy+.22,z,.075,.09,.075,'eac381');}else if(q.shield){box(x,yy,z,.23,.27,.09,'88b9d5');ball(x,yy+.14,z+.06,.055,.055,.04,'ffe2a0',7,4);}else{for(let i=0;i<3;i++)ball(x-.09+i*.09,yy+i*.035,z,.07,.045,.07,'f3c44f',10,5);}}if(o.obj==='npc')drawNPC(o,x,y,z,now,preview);if(o.obj==='crystal'&&(preview||!taken.has(o.id)))crystal(x,y+.26+Math.sin(now*.003+o.x+o.z)*.08,z);if(o.obj==='enemy'){
+ const active=!preview&&mode==='play',state=active?combat.enemies.get(o.id):null;if(state&&state.hp<=0)return;
+ const cfg=E.config(o.enemy),warn=state?.state==='windup',recover=state?.state==='recover',flash=state&&state.flashUntil>elapsed,stats=E.TYPES[cfg.type],p=warn?Math.max(0,1-(state.until-elapsed)/stats.windup):0;
+ const pulse=warn?Math.sin(p*Math.PI)*.11:0,bob=active?Math.sin(now*.009)*.025:0;
+ const col=flash?'ffb4a0':warn?'f8ad65':cfg.type==='hunter'?'4fae80':cfg.type==='guardian'?'8196b5':'a477d2';
+ if(cfg.type==='guardian'){
+  bevel(x,y+.08,z,.51,.46,.43,col,.07);bevel(x,y+.40,z,.43,.32,.38,'a4b4c7',.065);bevel(x,y+.22,z+.225,.23,.20,.045,'4d627e',.035);ball(x,y+.32,z+.253,.07,.08,.033,'72e7f2',8,5);
+  for(const a of [-1,1]){bevel(x+a*.27,y+.18+pulse,z+.03,.24,.31,.26,col,.045);bevel(x+a*.16,y,z,.22,.14,.27,'53657f',.035);bevel(x+a*.09,y+.56,z+.19,.065,.045,.025,'f4cf74',.009);}
+ }else if(cfg.type==='hunter'){
+  ball(x,y+.24+bob,z,.24,.21,.23,col,10,6);ball(x,y+.47+bob,z+.07,.19,.18,.18,col,10,6);
+  for(const a of [-1,1]){cone(x+a*.12,y+.53+bob,z,.085,.19,'7ed0a1',5);ball(x+a*.075,y+.48+bob,z+.22,.04,.05,.025,'f4ffe4',7,4);ball(x+a*.18,y+.07,z+.13,.09,.07,.12,'356e54',7,4);}
+ }else{
+  ball(x,y+.29+pulse+bob,z,.29,.29-pulse*.40,.27,col,12,8);
+  for(const a of [-1,1]){ball(x+a*.10,y+.35+pulse+bob,z+.23,.052,.065,.04,'f5edda',8,5);ball(x+a*.10,y+.35+pulse+bob,z+.263,.023,.035,.015,'49344f',7,4);ball(x+a*.105,y+.37+pulse+bob,z+.276,.009,.010,.005,'ffffff',5,3);}ball(x,y+.25+pulse+bob,z+.253,.055,.024,.016,'694b89',7,4);
+ }
+ if(active&&state){
+  if(warn||recover){const r=E.attackRange(o,state)/o.scale,clr=warn?'ffb04e':'9e8cb9';for(let i=0;i<24;i++){const a=i*Math.PI/12,b=a+Math.PI/12;quad([x+Math.sin(a)*r,y+.026,z+Math.cos(a)*r],[x+Math.sin(a)*(r-.025),y+.026,z+Math.cos(a)*(r-.025)],[x+Math.sin(b)*(r-.025),y+.026,z+Math.cos(b)*(r-.025)],[x+Math.sin(b)*r,y+.026,z+Math.cos(b)*r],clr,true);}}
+  box(x,y+.83,z,.60,.065,.09,'42324d');box(x-.28*(1-state.hp/state.max),y+.84,z,.56*state.hp/state.max,.04,.10,warn?'ffb04e':'8cef8c');
+ }
+}if(o.obj==='platform'){const py=y+(mode==='play'&&!preview?platformLift(o):.8);bevel(x,py-.13,z,.92,.13,.92,'9b713e',.035);bevel(x,py,z,.88,.04,.88,'e8bf72',.008);for(const a of [-1,1])for(const b of [-1,1])ball(x+a*.35,py+.045,z+b*.35,.035,.012,.035,'8e7456',6,3);}}
+
+// Immutable local-space geometry cache. Gate and switch variants depend on current logic state.
+const propCache=new Map();
+function appendStaticObject(o){
+ const key=o.obj+'|'+o.channel+'|'+(o.obj==='gate'?mode+'|'+gateOpen(o):o.obj==='switch'?mode+'|'+channels.has(o.channel||1):'');
+ let data=propCache.get(key);
+ if(!data){const old=mesh,oldN=meshNormals;try{mesh=[];meshNormals=[];renderObj(o,0,0,0);data={vertices:new Float32Array(mesh),normals:new Float32Array(meshNormals)};propCache.set(key,data);}finally{mesh=old;meshNormals=oldN;}}
+ const a=o.rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),k=o.scale,y=objectY(o),v=data.vertices,n=data.normals;
+ for(let i=0;i<v.length;i+=6){const x=v[i]*k,z=v[i+2]*k;mesh.push(o.x+x*c+z*s,y+v[i+1]*k,o.z-x*s+z*c,v[i+3],v[i+4],v[i+5]);}
+ for(let i=0;i<n.length;i+=3){const x=n[i],z=n[i+2];meshNormals.push(x*c+z*s,n[i+1],-x*s+z*c);}
+}
+let backgroundGeometry=null;
+function appendBackground(){
+ if(!backgroundGeometry){const old=mesh,oldN=meshNormals;try{mesh=[];meshNormals=[];for(let i=0;i<14;i++){let a=i*2.113,x=Math.sin(a)*36,z=Math.cos(a)*36;cone(x,-1.67,z,4.2+(i%3),2.9+(i%4),'8fb6b7',7,.9);let top=i%2?'dff7e9':'d2efde';box(x,.9+(i%3)*.18,z,1.8,.16,1.8,top);if(i%3===0)tree(x,.95+(i%3)*.18,z,i%2===0);}for(let i=0;i<12;i++){let a=i*1.91;cloud(Math.sin(a)*22,8+(i%3)*1.2,Math.cos(a)*20,.75+(i%2)*.18);}for(let i=0;i<(engine?0:100);i++){let x=Math.sin(i*37.31)*50,z=Math.cos(i*17.53)*50;box(x,-1.60,z,.7+(i%5)*.45,.007,.04,'8ed9ef');}backgroundGeometry={vertices:mesh,normals:meshNormals};}finally{mesh=old;meshNormals=oldN;}}
+ for(const v of backgroundGeometry.vertices)mesh.push(v);for(const n of backgroundGeometry.normals)meshNormals.push(n);
+}
+function rebuild(objectsOnly=false){if(!objectsOnly||!engine)flatGround=null;if(!gl)return;mesh=[];meshNormals=[];terrainSurfaces=[];const ground=objectsOnly&&engine?null:T.makeMesh(world,!engine);if(!engine){heightMeshLegacy(ground);box(0,WATER-.059,0,120,.06,120,'5dc2de');}appendBackground();if(!engine)for(let z=-H;z<=H;z++)for(let x=-H;x<=H;x++){let y=T.heightAt(world,x,z);if(y>WATER+.10&&T.dominantMaterial(world,x,z)==='grass'&&!O.nearest(world.placed,x,z,.05)&&Math.abs(Math.sin(x*13.7+z*28.3))>.90){for(let k=0;k<3;k++)cone(x-.28+k*.18,T.heightAt(world,x-.28+k*.18,z+.27),z+.27,.045,.18,k%2?'baf47a':'9fe26e',4);if(Math.abs(Math.cos(x*9+z*5))>.94)shrub(x+.14,y,z-.14);}}staticRanges=[];for(const o of world.placed){const start=mesh.length/6;appendStaticObject(o);const count=mesh.length/6-start;if(count&&CAMERA_OCCLUDERS.has(o.obj)&&!(o.obj==='gate'&&gateOpen(o))){const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let i=start*6;i<mesh.length;i+=6)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],mesh[i+k]);hi[k]=Math.max(hi[k],mesh[i+k]);}staticRanges.push({id:o.id,start,count,lo,hi});}}if(mode==='build')flag(world.spawn.x,T.heightAt(world,world.spawn.x,world.spawn.z),world.spawn.z,'67d8ff');const a=new Float32Array(mesh);staticCount=a.length/6;occlusionIds=new Set();staticGroups=V.visibilityGroups(staticCount,staticRanges,occlusionIds);if(engine){engine.setStatic(a,new Float32Array(meshNormals));engine.setStaticVisibility(staticGroups);if(ground){engine.setTerrain(ground);engine.setPaint(T.paintBuffers(world));engine.setEnvironment(world,T,O);}engine.setBuild(mode==='build');return;}gl.bindBuffer(gl.ARRAY_BUFFER,staticBuf);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);}
+function drawBuffer(b,n,start=0){gl.bindBuffer(gl.ARRAY_BUFFER,b);attrs.forEach((v,i)=>{gl.enableVertexAttribArray(v);gl.vertexAttribPointer(v,3,gl.FLOAT,false,24,i*12);});gl.drawArrays(gl.TRIANGLES,start,n);}
+const V=window.WFCamera;
+let editorView=null,followTarget=null,followTime=null,cameraHoldUntil=0,manualZoomUntil=0;
+const CAMERA_OCCLUDERS=new Set(['tree','pine','rock','house','fence','portal','barrel','stall','ruin','block','gate','arch','bush','lantern','torch','goal','checkpoint','bridge']);
+function resetFollow(){followTarget=followTime=null;cameraHoldUntil=manualZoomUntil=0;}
+function manualOrbit(){return mode==='play'&&!flat&&canvasPointers.size>0;}
+function cameraPitch(v){return mode==='play'&&!flat?clamp(v,...V.PLAY_TILT):clamp(v,.25,1.35);}
+function cameraZoom(v){return mode==='play'&&!flat?clamp(v,...V.PLAY_ZOOM):clamp(v,.35,2.1);}
+function camera(now=performance.now(),aspect=canvas.width/Math.max(1,canvas.height)){
+ let target,eye,focal;
+ if(mode==='build'){
+  target=[panX,.2,panZ];const r=32*zoom;
+  eye=add(target,[Math.sin(yaw)*Math.cos(pitch)*r,Math.sin(pitch)*r,Math.cos(yaw)*Math.cos(pitch)*r]);focal=1.75;
+ }else{
+  const dt=followTime===null?Infinity:(now-followTime)/1000;followTime=now;
+  const input=moveVector(held,stick);
+  const intent=V.cameraIntent({view:{yaw,pitch,zoom},dir:player.dir,dt,now,holdUntil:cameraHoldUntil,moving:Math.hypot(input.x,input.z)>.025,manual:manualOrbit()||now<manualZoomUntil});
+  cameraHoldUntil=intent.holdUntil;({yaw,pitch,zoom}=intent.view);
+  const pose=V.thirdPersonPose({...player,scale:world.heroScale,yaw,pitch,zoom,aspect});
+  const smoothed=V.cameraFollow(followTarget,pose.target,dt);
+  followTarget=smoothed;
+  // Follow smoothly, but never let vertical lag put the focus under terrain.
+  target=smoothed.slice();target[1]=Math.max(target[1],T.heightAt(world,target[0],target[2])+.23);
+  pose.eye=add(target,sub(pose.eye,pose.target));pose.target=target;
+  // No collision-driven dolly/zoom: keep the full orbit radius.
+  eye=pose.eye;
+  // Only keep the lens above the solid ground when terrain rises behind the player.
+  eye[1]=Math.max(eye[1],T.heightAt(world,eye[0],eye[2])+.12);
+  focal=pose.focal;
+ }
+ const F=norm(sub(target,eye)),R=norm(cross(F,[0,1,0])),U=cross(R,F);
+ return{eye,F,R,U,aspect,focal};
+}
+function updateOcclusion(cam){const next=mode==='play'?V.occludingRanges(staticRanges,cam.eye,player,world.heroScale):new Set();if(next.size===occlusionIds.size&&[...next].every(id=>occlusionIds.has(id)))return;occlusionIds=next;staticGroups=V.visibilityGroups(staticCount,staticRanges,next);if(engine)engine.setStaticVisibility(staticGroups);}
+function skinColor(){return ({sand:'f1be93',amber:'c58c5a',umber:'86563c'})[world.skin]||'f1be93';}function hairColor(){return ({brown:'644633',black:'282b35',gold:'e4b85c',pink:'bd498c'})[world.hair]||'644633';}
+function scaleHeroMesh(begin,x,y,z,scale){for(let i=begin;i<mesh.length;i+=6){mesh[i]=x+(mesh[i]-x)*scale;mesh[i+1]=y+(mesh[i+1]-y)*scale;mesh[i+2]=z+(mesh[i+2]-z)*scale;}}
+const dynamicVertices=[],dynamicNormals=[];let dynamicDrawn=0,dynamicSkipped=0;
+function dynamic(now){dynamicDetail=true;dynamicVertices.length=0;dynamicNormals.length=0;mesh=dynamicVertices;meshNormals=dynamicNormals;dynamicDrawn=0;dynamicSkipped=0;for(const o of world.placed)if(['crystal','enemy','platform','npc','chest','loot'].includes(o.obj)){const e=mode==='play'?(o.obj==='enemy'?combat.enemies.get(o.id):o.obj==='npc'?npcStates.get(o.id):null):null;if(e&&e.hp<=0||o.obj==='enemy'&&!enemyActive(o)||!R.dynamicVisible(o.obj,mode==='play',taken.has(o.id),opened.has(o.id))){dynamicSkipped++;continue;}dynamicDrawn++;const pos=e?{...o,x:e.x,z:e.z,rotation:e.dir*180/Math.PI}:o;transformed(pos,(x,y,z)=>drawMoving(pos,x,y,z,now));}
+if(engine){engine.setHover(mode==='build'&&editorInput==='edit'&&hover&&isTerrainTool()?{...hover,radius:brushRadius(),sample:(x,z)=>Math.max(WATER,T.heightAt(world,x,z))}:null);}else if(mode==='build'&&hover){let {x,z}=hover,y=Math.max(WATER,T.heightAt(world,x,z))+.06;for(let [dx,dz] of [[0,-.46],[0,.46]])box(x+dx,y,z+dz,.88,.018,.025,'eafbd1');for(let dx of [-.46,.46])box(x+dx,y,z,.025,.018,.88,'eafbd1');}
+if(mode==='play')drawSwing();
+if(engine){const spawn=world.spawn;engine.setHero(mode==='play'?{...player,groundY:terrainFloor(player.x,player.z),world,mode,now,weapon,attackProgress:C.progress(combat,elapsed),attackIndex:combat.swing?.animationIndex||0,airAttack:!!combat.swing?.air,landDuration:280}:{x:spawn.x,z:spawn.z,y:T.heightAt(world,spawn.x,spawn.z),groundY:T.heightAt(world,spawn.x,spawn.z),dir:Math.PI,walk:false,speed:0,vy:0,grounded:true,world,mode,now,buildUntil});}else if(mode==='play'){const {x,z,y}=player,begin=mesh.length;let c=world.outfit==='green'?'44cb7e':world.outfit==='red'?'f06c61':world.outfit==='purple'?'a885ee':'45a6ff';let g=player.walk?Math.sin(now*.016)*.12:0;let sx=Math.sin(player.dir),sz=Math.cos(player.dir),rx=Math.cos(player.dir),rz=-Math.sin(player.dir);const part=(dx,dz)=>[x+rx*dx+sx*dz,z+rz*dx+sz*dz];for(let side of [-1,1]){let [a,b]=part(.12*side,g*side);box(a,y+.02,b,.19,.34,.20,side<0?'2e4068':'314872');[a,b]=part(.27*side,-g*side);box(a,y+.36,b,.13,.42,.13,skinColor());}ball(x,y+.56,z,.27,.33,.20,c,10,5);ball(x,y+.93,z,.27,.28,.25,skinColor());ball(x,y+1.09,z,.28,.12,.25,hairColor());let [a,b]=part(0,.20);if(world.hat==='cap')box(a,y+1.02,b,.35,.06,.16,'f3b44d');if(world.hat==='crown'){cone(x,y+1.15,z,.24,.18,'ffd466',7,.24);for(let i=0;i<5;i++)cone(x+Math.cos(i*1.257)*.18,y+1.29,z+Math.sin(i*1.257)*.18,.06,.12,'fff1b2',5);}for(let side of [-1,1]){[a,b]=part(.085*side,.22);ball(a,y+.95,b,.026,.034,.026,'23364a',6,4);}for(let side of [-1,1]){[a,b]=part(.29*side,.01);ball(a,y+.58,b,.07,.07,.07,'f4fbff',6,4);}scaleHeroMesh(begin,x,y,z,world.heroScale);}
+if(mode==='play')for(const q of remotePlayers){if(!Number.isFinite(q.x)||!Number.isFinite(q.y)||!Number.isFinite(q.z))continue;const begin=mesh.length;disk(q.x,q.y+.01,q.z,.24,'5b8c6a');ball(q.x,q.y+.57,q.z,.25,.36,.21,'e49ff4',8,5);ball(q.x,q.y+.96,q.z,.23,.24,.22,'f1be93',8,5);box(q.x,q.y+1.26,q.z,.22,.08,.08,'ffd66a');scaleHeroMesh(begin,q.x,q.y,q.z,world.heroScale);}dynamicDetail=false;if(engine){engine.setDynamic(mesh,meshNormals);drawPreview(now);return;}const buf=new Float32Array(mesh);gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuf);gl.bufferData(gl.ARRAY_BUFFER,buf,gl.DYNAMIC_DRAW);drawBuffer(dynamicBuf,buf.length/6);}
+function terrainFloor(x,z){
+ if(!T.inBounds(x,z))return -4;
+ const y=T.heightAt(world,x,z);let floor=y<WATER-.035?-3:y;
+ for(const o of world.placed){if(!['bridge','block','platform'].includes(o.obj)||!O.contains(o,x,z))continue;
+ const base=objectY(o),top=base+o.scale*(o.obj==='bridge'?.22:o.obj==='block'?.89:platformLift(o)+.04);
+ floor=Math.max(floor,top);
+ }return floor;
+}
+// Touch joystick uses continuous screen-relative axes and one captured pointer.
+const joystick=$('joystick'),stickKnob=$('stickKnob');
+let stick={x:0,z:0,pointer:null},buildUntil=0;const pressedMovement=new Map();
+function stickVector(dx,dz,radius,dead=.13){
+  const n=Math.hypot(dx,dz);if(!n||radius<=0)return {x:0,z:0};
+  const v=Math.min(1,n/radius);
+  if(v<=dead)return {x:0,z:0};
+  const strength=(v-dead)/(1-dead);
+  return {x:dx/n*strength,z:dz/n*strength};
+}
+function moveVector(keys,analog){
+  let x=(keys.right?1:0)-(keys.left?1:0)+analog.x,z=(keys.down?1:0)-(keys.up?1:0)+analog.z;
+  const n=Math.max(1,Math.hypot(x,z));return {x:x/n,z:z/n};
+}
+function resetStick(){
+  const id=stick.pointer;stick={x:0,z:0,pointer:null};
+  stickKnob.style.transform='translate(-50%,-50%)';joystick.classList.remove('engaged');
+  if(id!==null)try{if(joystick.hasPointerCapture(id))joystick.releasePointerCapture(id);}catch{}
+}
+function clearInput(){pressedMovement.clear();held={};resetStick();if(player){player.walk=false;player.speed=0;}}
+function updateStick(e){
+  const r=joystick.getBoundingClientRect(),radius=Math.max(1,Math.min(r.width,r.height)*.34);
+  const dx=e.clientX-r.left-r.width/2,dz=e.clientY-r.top-r.height/2;
+  const v=stickVector(dx,dz,radius,menuPreferences.deadZone/100);stick.x=v.x;stick.z=v.z;
+  const n=Math.hypot(dx,dz),scale=n>radius?radius/n:1;
+  stickKnob.style.transform='translate(calc(-50% + '+dx*scale+'px),calc(-50% + '+dz*scale+'px))';
+}
+joystick.addEventListener('pointerdown',e=>{
+  if(mode!=='play'||won||noticePause||dialogSession||questOpen||inventoryOpen||!$('hubPanel').hidden||stick.pointer!==null)return;
+  e.preventDefault();e.stopPropagation();stick.pointer=e.pointerId;joystick.classList.add('engaged');
+  try{joystick.setPointerCapture(e.pointerId);}catch{}updateStick(e);
+});
+joystick.addEventListener('pointermove',e=>{if(stick.pointer===e.pointerId){e.preventDefault();updateStick(e);}});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(type,e=>{if(stick.pointer===e.pointerId)resetStick();});
+window.addEventListener('pointerup',e=>{if(stick.pointer===e.pointerId)resetStick();});
+window.addEventListener('pointercancel',e=>{if(stick.pointer===e.pointerId)resetStick();});
+function enemyBlocked(x,z,pad,y){
+ return world.placed.some(o=>(['house','rock','block','tree','pine','ruin','stall','barrel','fence','portal'].includes(o.obj)||o.obj==='gate'&&!gateOpen(o))&&O.contains(o,x,z,pad)&&objectY(o)+O.dims[o.obj][2]*o.scale>y+.12);
+}
+function enemyWalkable(o,ox,oz,x,z){
+ if(!T.inBounds(x,z))return false;
+ const y=T.heightAt(world,x,z),old=T.heightAt(world,ox,oz),pad=.18*o.scale;
+ if(y<=WATER+.025||Math.abs(y-old)>.20||enemyBlocked(x,z,pad,y))return false;
+ return ![...combat.enemies.entries()].some(([id,e])=>id!==o.id&&e.hp>0&&!logic.inactive.has(id)&&Math.hypot(e.x-x,e.z-z)<pad+.13&&Math.hypot(e.x-x,e.z-z)<Math.hypot(e.x-ox,e.z-oz));
+}
+function enemyVisible(o,e,p){
+ const y=T.heightAt(world,e.x,e.z),dy=p.y-y,d=Math.hypot(p.x-e.x,p.z-e.z);
+ if(y<=WATER+.025||Math.abs(dy)>.6*o.scale+.22)return false;
+ for(let t=.10;t<d-.08;t+=.12){const x=e.x+(p.x-e.x)*t/d,z=e.z+(p.z-e.z)*t/d;
+ if(T.heightAt(world,x,z)>y+.42*o.scale||enemyBlocked(x,z,0,y+.10))return false;}
+ return true;
+}
+function tickEnemies(dt){
+ let damage=0;
+ for(const o of world.placed){const e=combat.enemies.get(o.id);if(e&&enemyActive(o))E.updateEnemy(o,e,player,dt,elapsed,enemyWalkable,enemyVisible,n=>{damage=Math.max(damage,n);});}
+ if(damage&&player.immune<=0){playSfx('damage');const guard=I.absorb(bag,damage);damage=guard.damage;health-=damage;player.immune=1.1;if(health<=0){health=3;resetCombat();checkpoint={...world.spawn};taken.clear();channels.clear();opened.clear();unlocked=false;elapsed=0;resetPlayer();clearInput();rebuild(true);}sync();status(guard.blocked?'Skjold absorberede 1 skade'+(damage?' · −'+damage+' liv':''):'Fjenden ramte dig! −'+damage+' liv');return true;}
+ return false;
+}
+// Local conversation state is separate from editable world data and combat.
+function grantLoot(reward){const q=I.loot(reward),added=I.grant(bag,q),before=health;health=Math.min(3,health+q.heal);return I.summary({...added,heal:health-before});}
+function syncInventoryHUD(){
+ $('inventoryButton').hidden=mode!=='play';$('inventoryButton').textContent='🎒 '+bag.gold+' guld';
+ $('potionButton').hidden=mode!=='play';$('potionButton').textContent='🧪 '+bag.potion;$('potionButton').disabled=!bag.potion||health>=3||won||noticePause||!!dialogSession||questOpen||inventoryOpen;
+ if(inventoryOpen)renderInventory();
+}
+function renderInventory(){
+ $('inventoryHealth').textContent='Liv: '+health+'/3 · '+bag.gold+' guld';
+ const list=$('inventoryList');list.replaceChildren();
+ for(const [key,item] of Object.entries(I.ITEMS)){
+  const row=document.createElement('article');row.className='inventory-entry';const title=document.createElement('strong');title.textContent=item.icon+' '+item.name;
+  const desc=document.createElement('p');desc.textContent=key==='shield'?'Absorberer 1 skade pr. ladning · '+bag[key]:(key==='sword'||key==='hammer'?(!bag[key]?'Ikke fundet':weapon===key?'Udstyret':'Tilgængeligt'):'Antal: '+bag[key]);row.append(title,desc);
+  if(['potion','sword','hammer'].includes(key)){
+   const btn=document.createElement('button');btn.textContent=key==='potion'?'Drik (+1 liv)':weapon===key?'Udstyret':'Udstyr';btn.disabled=key==='potion'?(!bag.potion||health>=3):(!I.equip(bag,key)||weapon===key||C.progress(combat,elapsed)>=0);
+   btn.onclick=()=>{if(!inventoryOpen)return;if(key==='potion')drinkPotion(true);else if(I.equip(bag,key)&&C.progress(combat,elapsed)<0){weapon=key;sync();status(I.ITEMS[key].name+' udstyret');}};row.append(btn);
+  }list.append(row);
+ }
+}
+function drinkPotion(fromBag=false){
+ if(mode!=='play'||won||noticePause||dialogSession||questOpen||(!fromBag&&inventoryOpen)||!$('hubPanel').hidden)return;
+ const result=I.usePotion(bag,health);if(!result.used){status(health>=3?'Du har allerede fuldt liv.':'Du har ingen helbredelsesdrikke.');return;}
+ health=result.health;sync();status('Helbredelsesdrik brugt · +1 liv');
+}
+function toggleInventory(){if(inventoryOpen){closeInventory();syncQuestHUD();syncInventoryHUD();return;}if(mode!=='play'||won||noticePause||dialogSession||questOpen||inventoryOpen||!$('hubPanel').hidden)return;inventoryOpen=true;resetCanvasInput();clearInput();$('talkButton').hidden=true;$('inventoryOverlay').hidden=false;syncQuestHUD();syncInventoryHUD();$('inventoryClose').focus();}
+function closeInventory(){const wasOpen=inventoryOpen;inventoryOpen=false;$('inventoryOverlay').hidden=true;clearInput();if(wasOpen){syncQuestHUD();syncInventoryHUD();}if(mode==='play'&&$('hubPanel').hidden)canvas.focus({preventScroll:true});}
+$('inventoryButton').onclick=toggleInventory;$('inventoryClose').onclick=()=>{closeInventory();syncQuestHUD();syncInventoryHUD();};$('potionButton').onclick=()=>drinkPotion();
+function updateQuests(){
+ const changed=Q.update(quests,{taken:taken.size,defeated:combat.defeated,visited:visitedAreas});
+ if(changed)syncQuestHUD();
+}
+function questTarget(q){
+ if(q.type!=='visit')return Q.TYPES[q.type];
+ const o=world.placed.find(o=>o.id===q.target&&o.obj==='checkpoint');
+ return o?'Besøg checkpoint ('+o.x.toFixed(1)+', '+o.z.toFixed(1)+')':'Checkpoint mangler';
+}
+function stateLabel(s){return {available:'Tilgængelig',active:'I gang',ready:'Klar til aflevering',complete:'Afsluttet'}[s.state];}
+function syncQuestHUD(){
+ $('questButton').hidden=mode!=='play';
+ const active=[...quests.values()].filter(s=>s.state==='active'||s.state==='ready'),selected=active.find(s=>s.quest.kind==='main')||active[0];
+ $('questButton').textContent='📜 Missioner'+(active.length?' ('+active.length+')':'');
+ $('questTracker').hidden=mode!=='play'||!selected||questOpen||inventoryOpen||!!dialogSession||won||noticePause;
+ if(selected)$('questTracker').textContent=selected.quest.title+' · '+selected.progress+'/'+Q.required(selected.quest)+(selected.state==='ready'?' · Tal med '+selected.giver:'');
+ if(questOpen)renderQuestLog();
+}
+function renderQuestLog(){
+ const list=$('questList');list.replaceChildren();
+ const ordered=[...quests.values()].sort((a,b)=>(a.quest.kind==='main'?0:1)-(b.quest.kind==='main'?0:1));
+ if(!ordered.length){const p=document.createElement('p');p.textContent='Ingen NPC-missioner i denne verden. Du kan stadig gennemføre banens almindelige mål.';list.append(p);}
+ for(const s of ordered){
+  const q=s.quest,row=document.createElement('article');row.className='quest-entry';
+  const title=document.createElement('strong');title.textContent=(q.kind==='main'?'★ Hovedmission: ':'Sidemission: ')+q.title;
+  const meta=document.createElement('p');meta.textContent=stateLabel(s)+' · '+s.giver+' · '+q.xp+' XP';
+  const detail=document.createElement('p');detail.textContent=(s.state==='available'?'Tal med '+s.giver+' for at modtage missionen.':q.description)+' Belønning: '+I.summary(q.loot);
+  const progress=document.createElement('p');progress.textContent=questTarget(q)+' · '+s.progress+'/'+Q.required(q);
+  const bar=document.createElement('progress');bar.max=Q.required(q);bar.value=s.progress;bar.setAttribute('aria-label','Missionsfremskridt');
+  row.append(title,meta,detail,progress,bar);const issue=Q.issue(q,world.placed);if(issue){const warn=document.createElement('p');warn.textContent=issue;row.append(warn);}list.append(row);
+ }
+}
+function toggleQuestLog(){
+ if(questOpen){closeQuestLog();return;}
+ if(mode!=='play'||!$('hubPanel').hidden||dialogSession||inventoryOpen||noticePause||won)return;
+ questOpen=true;resetCanvasInput();clearInput();$('talkButton').hidden=true;$('questOverlay').hidden=false;syncQuestHUD();syncInventoryHUD();$('questClose').focus();
+}
+function closeQuestLog(){const wasOpen=questOpen;questOpen=false;$('questOverlay').hidden=true;clearInput();if(wasOpen){syncQuestHUD();syncInventoryHUD();}if(mode==='play'&&$('hubPanel').hidden)canvas.focus({preventScroll:true});}
+$('questButton').onclick=toggleQuestLog;$('questClose').onclick=()=>{closeQuestLog();syncQuestHUD();};
+function renderQuestDialogue(options){
+ const state=quests.get(dialogSession.id);if(!state)return;
+ const q=state.quest,box=document.createElement('div');box.className='quest-dialog';
+ const title=document.createElement('strong');title.textContent=(q.kind==='main'?'★ Hovedmission: ':'Sidemission: ')+q.title;
+ const desc=document.createElement('p');desc.textContent=q.description;
+ const progress=document.createElement('p');progress.textContent=questTarget(q)+' · '+state.progress+'/'+Q.required(q)+' · '+q.xp+' XP · '+I.summary(q.loot);
+ box.append(title,desc,progress);
+ const issue=Q.issue(q,world.placed);
+ if(issue){const p=document.createElement('p');p.textContent=issue;box.append(p);}
+ if(state.state==='available'||state.state==='ready'){
+  const btn=document.createElement('button');btn.textContent=state.state==='available'?'Modtag mission':'Aflever mission';
+  btn.disabled=!!issue;
+  btn.onclick=()=>{
+   if(!dialogSession||dialogSession.id!==state.id)return;
+   if(state.state==='available'){if(Q.accept(state,world.placed)){updateQuests();status('Mission modtaget: '+q.title);}}
+   else if(Q.turnIn(state)){
+    const key=Q.rewardKey(R.runIdentity(playWorldId,currentId,world.name),state.id);
+    const result=M.completeQuest(profile,key,q.xp);profile=result.profile;const reward=result.xp;const unlocked=refreshAchievements();if(result.claimed||unlocked.changed)void saveProfile();
+    const found=grantLoot(q.loot);status('Mission afsluttet: '+q.title+(result.claimed?' · +'+reward+' XP':' · XP tidligere modtaget')+' · '+found+(result.levelUp?' · Niveau '+result.level+'!':'')+achievementMessage(unlocked.newly));
+   }
+   sync();renderDialogue();
+  };box.append(btn);
+ }else{const p=document.createElement('p');p.textContent=stateLabel(state);box.append(p);}
+ options.append(box);
+}
+function refreshTalk(){
+ const next=mode==='play'&&!won&&!dialogSession&&!questOpen&&!inventoryOpen&&!noticePause&&$('hubPanel').hidden?D.nearestNPC(world.placed,npcStates,player,(x,z)=>T.heightAt(world,x,z),enemyVisible):null;
+ if(next?.id!==nearNPC?.id||$('talkButton').hidden===!!next){nearNPC=next;$('talkButton').hidden=!next;$('talkButton').textContent=next?'💬 Tal med '+next.npc.name+' (E)':'Tal';}
+}
+function tickNPCs(dt){
+ for(const o of world.placed){const e=npcStates.get(o.id);if(e)D.updateNPC(o,e,dt,enemyWalkable);}
+ refreshTalk();
+}
+function talk(){
+ if(mode!=='play'||won||noticePause||dialogSession||questOpen||inventoryOpen||!$('hubPanel').hidden)return;
+ refreshTalk();if(!nearNPC)return;
+ dialogSession=D.begin(nearNPC);dialogVisits.add(nearNPC.id);resetCanvasInput();clearInput();$('talkButton').hidden=true;$('dialogOverlay').hidden=false;syncQuestHUD();syncInventoryHUD();renderDialogue();$('dialogClose').focus(); 
+}
+function renderDialogue(){
+ if(!dialogSession)return;const cfg=dialogSession.data,look=D.LOOKS[cfg.look],v=D.view(dialogSession);
+ $('dialogName').textContent=cfg.name;$('dialogRole').textContent=look.name;$('dialogText').textContent=v.text;
+ for(const [id,col] of [['portraitCoat',look.coat],['portraitHair',look.hair],['portraitSkin',look.skin],['portraitTrim',look.trim]])$(id).setAttribute('fill','#'+col);
+ const options=$('dialogChoices');options.replaceChildren();if(dialogSession.node==='greeting')renderQuestDialogue(options);
+ for(const item of v.options){const btn=document.createElement('button');btn.textContent=item.text;btn.onclick=()=>{if(!dialogSession)return;const id=dialogSession.id,next=D.choose(dialogSession,item.id);if(item.id==='a'||item.id==='b'){const answers=dialogAnswers.get(id)||new Set();answers.add(item.id);dialogAnswers.set(id,answers);}if(!next){closeDialogue();return;}dialogSession=next;renderDialogue();options.children[0]?.focus();};options.append(btn);}
+}
+function closeDialogue(){const wasOpen=!!dialogSession;dialogSession=null;nearNPC=null;$('dialogOverlay').hidden=true;$('talkButton').hidden=true;clearInput();if(wasOpen){syncQuestHUD();syncInventoryHUD();}if(mode==='play'&&$('hubPanel').hidden)canvas.focus({preventScroll:true});}
+$('dialogClose').onclick=closeDialogue;$('talkButton').onclick=talk;
+function resetCombat(){combat=C.createCombat(world.placed);weapon=C.weaponKey(world.weapon);bag=I.createInventory(weapon,world.bothWeapons);npcStates=new Map(world.placed.filter(o=>o.obj==='npc').map(o=>[o.id,D.createNPC(o)]));dialogVisits=new Set();dialogAnswers=new Map();nearNPC=null;quests=Q.createQuests(world.placed);visitedAreas=new Set();switchVisits=new Set();logic=L.createRuntime(world.logic,world.placed);logicUntil=0;$('logicToast').hidden=true;}
+function attackTargets(){return world.placed.filter(o=>o.obj!=='enemy'||enemyActive(o));}
+function attackBlocked(a,b,o){
+ const dist=Math.hypot(b.x-a.x,b.z-a.z),air=!!combat.swing?.air;
+ const endY=objectY({...o,x:b.x,z:b.z})+.45*o.scale;
+ for(let t=.12;t<dist-.10;t+=.10){
+  const q=t/dist,x=a.x+(b.x-a.x)*q,z=a.z+(b.z-a.z)*q;
+  const rayY=air?a.y+.45*world.heroScale+(endY-a.y-.45*world.heroScale)*q:a.y+.15;
+  if(T.heightAt(world,x,z)>(air?rayY:a.y+.5*world.heroScale)||world.placed.some(o=>(['house','rock','block','tree','pine','ruin','stall','barrel','fence','portal'].includes(o.obj)||o.obj==='gate'&&!gateOpen(o))&&O.contains(o,x,z)&&objectY(o)+O.dims[o.obj][2]*o.scale>rayY))return true;
+ }
+ return false;
+}
+function attackResult(result){
+ updateQuests();sync();
+ status(result.kills?'Fjende besejret!':result.hits?(result.air?'Luftangreb – dobbelt skade!':'Træffer!'):(result.air?'Luftangreb – forbi':'Angreb'));
+}
+function attack(){
+ if(mode!=='play'||won||noticePause||dialogSession||questOpen||inventoryOpen||!$('hubPanel').hidden)return;
+ const result=C.swing(combat,player,attackTargets(),elapsed,weapon,world.heroScale,o=>objectY(o),attackBlocked);
+ if(!result.started)return;
+ playSfx('attack');
+ if(result.pending){status('Luftangreb ×2');return;}
+ attackResult(result);
+}
+function tickAirAttack(){if(!combat.swing?.air||combat.swing.resolved||elapsed<combat.swing.impact)return;const result=C.tickAttack(combat,player,attackTargets(),elapsed,world.heroScale,o=>objectY(o),attackBlocked);if(result)attackResult(result);}
+
+function swapWeapon(){if(mode!=='play'||won||noticePause||dialogSession||questOpen||inventoryOpen||!$('hubPanel').hidden||C.progress(combat,elapsed)>=0)return;const next=weapon==='sword'?'hammer':'sword';if(!I.equip(bag,next)){status('Find '+I.ITEMS[next].name+' i eventyret først.');return;}weapon=next;sync();status(C.WEAPONS[weapon].name+' valgt');}
+function drawSwing(){const p=C.progress(combat,elapsed);if(p<0)return;const a=combat.swing,r=a.reach;if(a.air){const fade=Math.max(0,1-Math.abs(p-.42)*3.2);if(fade<=0)return;const color='ffdc87',scale=world.heroScale;for(let i=0;i<14;i++){const angle=-.95+i*1.90/14,next=angle+1.90/14;const point=(v,k)=>[player.x+Math.sin(a.dir)*r*Math.cos(v)*k+Math.cos(a.dir)*Math.sin(v)*.24*scale,player.y+(.6-.85*Math.sin(v+p*2))*scale*k,player.z+Math.cos(a.dir)*r*Math.cos(v)*k-Math.sin(a.dir)*Math.sin(v)*.24*scale];quad(point(angle,.80),point(angle,1),point(next,1),point(next,.80),color);}return;}const center=a.dir+(p-.5)*a.arc*1.4,y=player.y+.45*world.heroScale;for(let i=0;i<9;i++){const t=center-.42+i*.105,u=t+.105,point=(v,k)=>[player.x+Math.sin(v)*r*k,y,player.z+Math.cos(v)*r*k];quad(point(t,.82),point(t,1),point(u,1),point(u,.82),a.weapon==='hammer'?'ffc376':'e5f8ff');}}
+function resetPlayer(){resetFollow();combat.swing=null;let {x,z}=checkpoint;if(terrainFloor(x,z)<WATER-.035){checkpoint={...world.spawn};({x,z}=checkpoint);}player={x,z,y:terrainFloor(x,z),vy:0,dir:Math.PI,walk:false,speed:0,gaitDistance:0,airAttackUsed:false,grounded:true,landUntil:0,immune:1.1};}
+function canMove(x,z){if(!T.inBounds(x,z))return false;
+ for(const o of world.placed){if(!(['tree','pine','rock','house','fence','portal','barrel','stall','ruin'].includes(o.obj)||o.obj==='gate'&&!gateOpen(o)))continue;
+ if(O.contains(o,x,z,S.tuning(world.heroScale).radius)&&player.y<objectY(o)+O.dims[o.obj][2]*o.scale)return false;}
+ return terrainFloor(x,z)<=player.y+.26;
+}
+function hurt(s,forceRespawn=false){const decision=R.damageDecision(health,player.immune,forceRespawn);if(!decision.respawn)return;playSfx('damage');health=decision.health;if(decision.resetRun){resetCombat();checkpoint={...world.spawn};taken.clear();channels.clear();opened.clear();unlocked=false;elapsed=0;rebuild(true);}resetPlayer();clearInput();sync();status(s);}
+function jump(){if(mode==='play'&&!won&&!noticePause&&!dialogSession&&!questOpen&&!inventoryOpen&&$('hubPanel').hidden&&player.grounded&&Math.abs(player.y-terrainFloor(player.x,player.z))<.10){player.vy=S.tuning(world.heroScale).jump;player.grounded=false;player.airAttackUsed=false;player.landUntil=0;playSfx('jump');}}
+function logicFacts(){
+ return {crystals:taken.size,gold:bag.gold,defeated:combat.defeated,channels,events:{switch:switchVisits,checkpoint:visitedAreas,loot:opened,quest:new Set([...quests.values()].filter(q=>q.state==='complete').map(q=>q.id)),enemy:new Set([...combat.enemies].filter(([,e])=>e.hp<=0).map(([id])=>id))}};
+}
+function tickLogic(dt){
+ // Carry a grounded player standing on a moving platform by its vertical delta.
+ const riding=player.grounded?world.placed.find(o=>o.obj==='platform'&&O.contains(o,player.x,player.z)&&Math.abs(player.y-(objectY(o)+o.scale*(platformLift(o)+.04)))<.055):null;
+ const before=riding?platformLift(riding):0;
+ let refresh=false,update=false;
+ if(logic.rows.length)L.tick(logic,elapsed,logicFacts(),r=>{
+  const ok=L.apply(logic,r,channels,id=>{const o=world.placed.find(p=>p.id===id);return !o||!O.contains(o,player.x,player.z,S.tuning(world.heroScale).radius)||player.y>objectY(o)+O.dims[o.obj][2]*o.scale;});
+  if(!ok)return false;
+  if(['openGate','closeGate','channel'].includes(r.action))refresh=true;
+  if(r.action==='message'){$('logicToast').textContent=r.message;$('logicToast').hidden=false;logicUntil=elapsed+4.5;}
+  update=true;return true;
+ });
+ L.advancePlatforms(logic,dt);
+ if(riding)player.y+=(platformLift(riding)-before)*riding.scale;
+ if(logicUntil&&elapsed>=logicUntil){$('logicToast').hidden=true;logicUntil=0;}
+ if(refresh)rebuild(true);if(update)sync();
+}
+function physics(dt){if(mode!=='play'||won||noticePause||dialogSession||questOpen||inventoryOpen||!$('hubPanel').hidden)return;elapsed+=dt;tickLogic(dt);if(world.mission==='time'&&elapsed>=60){won=true;clearInput();$('talkButton').hidden=true;syncStats();syncQuestHUD();syncInventoryHUD();$('noticeText').textContent='Tiden er gået! Prøv igen.';$('notice').hidden=false;return;}player.immune=Math.max(0,player.immune-dt);const tune=S.tuning(world.heroScale),input=moveVector(held,stick),dx=input.x,dz=input.z;const move=V.movementWorld(dx,dz,yaw),vx=move.x*tune.speed*dt,vz=move.z*tune.speed*dt;const ox=player.x,oz=player.z;if(canMove(player.x+vx,player.z))player.x+=vx;if(canMove(player.x,player.z+vz))player.z+=vz;const travelled=Math.hypot(player.x-ox,player.z-oz);if(player.grounded)player.gaitDistance+=travelled;player.speed=Math.min(1,travelled/Math.max(.00001,tune.speed*dt));player.walk=player.speed>.025;if(Math.hypot(dx,dz)>.025){const target=Math.atan2(vx,vz);const diff=Math.atan2(Math.sin(target-player.dir),Math.cos(target-player.dir));player.dir+=diff*Math.min(1,dt*15);}player.vy-=13*dt;player.y+=player.vy*dt;let f=terrainFloor(player.x,player.z);const wasGrounded=player.grounded;player.grounded=false;if(player.y<=f||(wasGrounded&&player.vy<=0&&player.y-f<.15)){player.y=f;if(!wasGrounded&&player.vy<-2)player.landUntil=performance.now()+280;player.vy=0;player.grounded=true;player.airAttackUsed=false;}if(player.y<WATER-.26){hurt('Du faldt i vandet – tilbage til checkpoint.',true);return;}tickAirAttack();tickNPCs(dt);if(tickEnemies(dt))return;for(const t of world.placed){
+ if(t.obj==='enemy')continue;
+ const {x,z,id:k}=t,base=objectY(t),s=t.scale;
+ const near=O.contains(t,player.x,player.z,tune.interactionPad);
+ if(!near||player.y>base+Math.max(.7,O.dims[t.obj][2]*s))continue;
+ if(t.obj==='crystal'&&!taken.has(k)){taken.add(k);playSfx('crystal');updateQuests();sync();status('Krystal fundet!');}
+ if(t.obj==='checkpoint'&&!visitedAreas.has(k)){visitedAreas.add(k);updateQuests();}
+ if(t.obj==='checkpoint'&&(checkpoint.x!==x||checkpoint.z!==z)&&terrainFloor(x,z)>WATER){checkpoint={x,z};status('Checkpoint aktiveret.');}
+ if(t.obj==='switch')switchVisits.add(k);
+ if(t.obj==='switch'&&!channels.has(t.channel||1)){channels.add(t.channel||1);rebuild(true);sync();status('Kanal '+(t.channel||1)+' aktiveret.');}
+ if(t.obj==='spring'&&Math.abs(player.y-base)<.25*s&&player.vy<=0){player.vy=tune.spring;player.grounded=false;status('Superhop!');}
+ if(['chest','loot'].includes(t.obj)&&!opened.has(k)){opened.add(k);const found=grantLoot(t.loot);status((t.obj==='chest'?'Skat fundet: ':'Genstand fundet: ')+found);sync();}
+ if(t.obj==='spikes'&&player.y<base+.30*s&&player.immune<=0){hurt('Du ramte en fælde!');return;}
+ if(t.obj==='goal'){
+ if(Q.mainComplete(quests)&&(world.mission==='finish'||world.mission==='time'||(world.mission==='collect'&&taken.size===world.placed.filter(v=>v.obj==='crystal').length)||(world.mission==='switches'&&world.placed.filter(v=>v.obj==='switch').every(v=>channels.has(v.channel||1))))){won=true;clearInput();$('talkButton').hidden=true;syncStats();syncQuestHUD();syncInventoryHUD();const result=award();playSfx('win');$('noticeText').textContent='Verden gennemført! +'+result.xp+' XP\n'+bag.gold+' guld · '+taken.size+' krystaller · '+Math.floor(elapsed)+' sek.'+(result.record?'\nNy personlig rekord!':'')+(result.levelUp?'\nNiveau '+result.level+' nået!':'')+(result.newly?.length?'\nNye præstationer: '+result.newly.map(a=>a.name).join(', '):'');$('notice').hidden=false;status('Bane gennemført!');return;}else status(!Q.mainComplete(quests)?'Aflever dine hovedmissioner hos NPC’erne først.':'Fuldfør missionen først.');
+ }
+}}
+function flatView(){return {cx:canvas.width/2,cy:canvas.height/2,s:Math.min(canvas.width,canvas.height)/(mode==='build'?32:12)/zoom,x:mode==='build'?panX:player.x,z:mode==='build'?panZ:player.z};}
+function drawFlat(now){let g=flat,v=flatView(),w=canvas.width,h=canvas.height;g.setTransform(1,0,0,1,0,0);let bg=g.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#83cbd5');bg.addColorStop(1,'#3b809b');g.fillStyle=bg;g.fillRect(0,0,w,h);g.translate(v.cx,v.cy);g.scale(v.s,v.s);g.rotate(yaw);g.translate(-v.x,-v.z);if(!flatGround){flatGround=document.createElement('canvas');flatGround.width=flatGround.height=T.RES;const ctx=flatGround.getContext('2d'),img=ctx.createImageData(T.RES,T.RES);for(let j=0;j<T.RES;j++)for(let i=0;i<T.RES;i++){const x=T.MIN+i*T.STEP,z=T.MIN+j*T.STEP,y=T.heightAt(world,x,z),c=y<WATER?[.23,.66,.82]:T.colorAt(world,x,z);const k=(j*T.RES+i)*4;for(let a=0;a<3;a++)img.data[k+a]=Math.round(c[a]*255);img.data[k+3]=255;}ctx.putImageData(img,0,0);}g.imageSmoothingEnabled=true;g.drawImage(flatGround,T.MIN,T.MIN,T.SIZE,T.SIZE);for(const t of world.placed){g.save();g.translate(t.x,t.z);g.rotate(-t.rotation*Math.PI/180);g.scale(t.scale,t.scale);if(t.obj==='bridge'){g.fillStyle='#aa7548';g.fillRect(-.43,-.49,.86,.98);g.fillStyle='#e3b078';for(let i=0;i<5;i++)g.fillRect(-.37,-.45+i*.19,.74,.15);}if(t.obj==='block'){g.fillStyle='#687c86';g.fillRect(-.46,-.41,.92,.92);}if(t.obj==='gate'&&!gateOpen(t)){g.fillStyle='#'+channelColor(t.channel);g.fillRect(-.47,-.10,.94,.20);}g.restore();}
+const icons={loot:'🪙',npc:'💬',bush:'🌿',mushroom:'🍄',barrel:'🛢',lantern:'🏮',stall:'⛺',ruin:'🏛',portal:'🌀',fence:'🪚',tree:'🌳',pine:'🌲',rock:'🪨',house:'🏠',crystal:'💎',goal:'🚩',checkpoint:'🏳️',spikes:'⚠️',enemy:'👾',switch:'🔘',platform:'🟨',flower:'🌸',torch:'🔥',arch:'⛩️',chest:'🎁',spring:'⬆️'};
+function icon(text,x,z,scale=.65){g.save();g.translate(x,z);g.rotate(-yaw);g.font=scale+'px system-ui, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,0,0);g.restore();}
+for(const t of world.placed){if(!icons[t.obj]||t.obj==='loot'&&mode==='play'&&opened.has(t.id)||t.obj==='crystal'&&taken.has(t.id)||t.obj==='enemy'&&mode==='play'&&(!enemyActive(t)||combat.enemies.get(t.id)?.hp<=0))continue;let pos=mode==='play'?(t.obj==='enemy'?combat.enemies.get(t.id)||t:t.obj==='npc'?npcStates.get(t.id)||t:t):t,xx=pos.x;if(t.obj==='switch'){g.fillStyle=channels.has(t.channel||1)?'#77efaf':'#'+channelColor(t.channel);g.beginPath();g.arc(t.x,t.z,.3*t.scale,0,Math.PI*2);g.fill();}else icon(t.obj==='enemy'?({slime:'👾',hunter:'🐺',guardian:'🗿'})[E.config(t.enemy).type]:t.obj==='chest'&&mode==='play'&&opened.has(t.id)?'📦':t.obj==='loot'?(t.loot.weapon!=='none'?I.ITEMS[t.loot.weapon].icon:t.loot.potion?'🧪':t.loot.shield?'🛡':'🪙'):icons[t.obj],xx,pos.z,(t.obj==='tree'||t.obj==='pine'?.85:.65)*t.scale);if(t.obj==='enemy'&&mode==='play'){const hp=combat.enemies.get(t.id);if(hp){if(hp.state==='windup'){g.strokeStyle='#ffb04e';g.lineWidth=.055;g.beginPath();g.arc(xx,pos.z,E.attackRange(t,hp),0,Math.PI*2);g.stroke();}g.fillStyle='#42324d';g.fillRect(xx-.30*t.scale,pos.z-.48*t.scale,.60*t.scale,.08*t.scale);g.fillStyle='#8cef8c';g.fillRect(xx-.30*t.scale,pos.z-.48*t.scale,.60*t.scale*hp.hp/hp.max,.08*t.scale);}}}
+
+if(mode==='build'){const p=previewObject();if(p){g.save();g.globalAlpha=.5;icon(icons[p.obj]||'◇',p.x,p.z,.9*p.scale);g.restore();g.strokeStyle=objectError(p)?'#ef6464':'#c5ffb4';g.lineWidth=.07;g.beginPath();g.arc(p.x,p.z,.55*p.scale,0,Math.PI*2);g.stroke();}icon('👤',world.spawn.x,world.spawn.z,.65*world.heroScale);if(hover&&editorInput==='edit'){g.strokeStyle='#fff';g.lineWidth=.07;g.beginPath();g.arc(hover.x,hover.z,isTerrainTool()?brushRadius():.45,0,Math.PI*2);g.stroke()}}else{for(let q of remotePlayers)if(Number.isFinite(q.x)&&Number.isFinite(q.z))icon('🟣',q.x,q.z,.55*world.heroScale);g.fillStyle='#1b3d4c55';g.beginPath();g.ellipse(player.x,player.z,.27*world.heroScale,.19*world.heroScale,0,0,Math.PI*2);g.fill();icon('🧑‍🚀',player.x,player.z-Math.max(0,player.y-terrainFloor(player.x,player.z))*.28,.83*world.heroScale);const a=combat.swing,p=C.progress(combat,elapsed);if(p>=0){g.strokeStyle=a.air?'#ffdc87':a.weapon==='hammer'?'#ffc376':'#e5f8ff';g.lineWidth=a.air?.19:.11;g.beginPath();const center=Math.PI/2-a.dir-(p-.5)*a.arc*1.4;g.arc(player.x,player.z,a.reach,center-.42,center+.42);g.stroke();}}
+g.setTransform(1,0,0,1,0,0);g.fillStyle='#17324edd';g.font='700 '+Math.max(11,w*.012)+'px system-ui';g.textAlign='right';g.fillText('2D-reservetilstand · stiliseret',w-10,h-10);}
+
+// Ray/plane intersections are exact; a tall neighbour cannot steal a brush click.
+function isTerrainTool(){return ['raise','lower','flatten','smooth','land',...groundTypes].includes(tool);}
+function brushRadius(){return brush;}
+function applyBrush(hit,settings){const {kind,radius,strength,soft,flatten}=settings;if(T.PAINT_KINDS.includes(kind))return T.paint(world,hit.x,hit.z,radius,kind,.48*strength,soft);return T.sculpt(world,hit.x,hit.z,radius,kind,.18*strength,soft,flatten);}
+function brushSettings(hit){return {kind:tool,radius:brushRadius(),strength:brushStrength,soft:brushSoft,flatten:T.heightAt(world,hit.x,hit.z)};}
+function pick(e){
+  const r=canvas.getBoundingClientRect();
+  if(flat){const px=(e.clientX-r.left)*canvas.width/r.width,py=(e.clientY-r.top)*canvas.height/r.height,v=flatView(),dx=(px-v.cx)/v.s,dz=(py-v.cy)/v.s,x=v.x+dx*Math.cos(yaw)+dz*Math.sin(yaw),z=v.z-dx*Math.sin(yaw)+dz*Math.cos(yaw);return T.inBounds(x,z)?{x,z}:null;}
+  cam=camera();const nx=2*(e.clientX-r.left)/r.width-1,ny=1-2*(e.clientY-r.top)/r.height,ray=norm(add(cam.F,add(mul(cam.R,nx*cam.aspect/cam.focal),mul(cam.U,ny/cam.focal))));
+  const hit=T.rayHit(world,cam.eye,ray);if(hit){hit.eye=cam.eye;hit.ray=ray;}return hit;
+}
+function clearObjectSelection(){selectedId=null;draft=null;previewSignature='';}
+function selection(){return world?.placed?.find(o=>o.id===selectedId)||null;}
+function hitObject(hit){return hit.ray?O.raySelect(world.placed,hit.eye,hit.ray,o=>objectY(o))||O.nearest(world.placed,hit.x,hit.z):O.nearest(world.placed,hit.x,hit.z);}
+function objectError(o){return O.placement(world,o,(x,z)=>T.heightAt(world,x,z),WATER,o.id&&world.placed.some(q=>q.id===o.id)?o.id:null);}
+function candidate(hit,kind=tool){return {id:'',obj:kind,x:O.snap(hit.x,snapObjects),z:O.snap(hit.z,snapObjects),rotation:placementRot,scale:placementScale,channel,...(kind==='enemy'?{enemy:{...enemyTemplate}}:{}),...(kind==='npc'?{npc:{...npcTemplate}}:{}),...(['chest','loot'].includes(kind)?{loot:{...(kind==='chest'?chestTemplate:lootTemplate)}}:{})};}
+function previewObject(){if(mode!=='build'||editorInput!=='edit'||isTerrainTool())return null;if(draft)return draft;if(O.KINDS.includes(tool)&&hover)return candidate(hover);return null;}
+let previewSignature='';
+function drawPreview(now){
+ const p=previewObject();const sel=selection();
+ engine.setSelection(sel?{x:sel.x,y:objectY(sel),z:sel.z,rotation:sel.rotation,scale:sel.scale,dims:O.dims[sel.obj]}:null);
+ if(!p){engine.setPreview(null);previewSignature='';return;}
+ const error=objectError(p),signature=[p.obj,p.x,p.z,p.rotation,p.scale,p.channel,JSON.stringify(p.enemy),JSON.stringify(p.npc),JSON.stringify(p.loot),objectY(p),error].join('|');
+ if(signature===previewSignature){engine.showPreview(true);return;}previewSignature=signature;
+ mesh=[];meshNormals=[];transformed(p,(x,y,z)=>{renderObj(p,x,z,y);drawMoving(p,x,y,z,now,true);});
+ engine.setPreview(new Float32Array(mesh),new Float32Array(meshNormals),!error);
+}
+function syncObjectPanel(){
+ const selected=selection(),p=draft||selected;
+ $('objectPanel').hidden=mode!=='build'||isTerrainTool();const enemy=(p?.obj==='enemy'||!p&&tool==='enemy')&&!isTerrainTool();$('enemyPanel').hidden=!enemy;if(enemy){const cfg=E.config(p?.enemy||enemyTemplate);for(const k of ['type','behavior','hp','speed','detect','patrol'])$('enemy'+k[0].toUpperCase()+k.slice(1)).value=String(cfg[k]);}const npc=mode==='build'&&!isTerrainTool()&&(p?.obj==='npc'||!p&&tool==='npc');$('npcPanel').hidden=!npc;if(npc){const cfg=D.config(p?.npc||npcTemplate);for(const k of ['name','look','behavior','patrol','greeting','choiceA','replyA','choiceB','replyB']){const el=$('npc'+k[0].toUpperCase()+k.slice(1));if(document.activeElement!==el)el.value=String(cfg[k]);}syncQuestEditor(cfg);}const rewardKind=p?.obj||tool,showLoot=mode==='build'&&!isTerrainTool()&&['chest','loot'].includes(rewardKind);$('lootPanel').hidden=!showLoot;if(showLoot)syncLootInputs('loot',p?.loot||(rewardKind==='chest'?chestTemplate:lootTemplate));$('brushPanel').hidden=mode!=='build'||!isTerrainTool();$('quickObjectTools').hidden=mode!=='build'||isTerrainTool();$('currentTool').textContent=(Object.values(categories).flat().find(v=>v[0]===tool)?.[2]||tool);
+ $('objectSelection').textContent=draft?(draft.id?'Ændring af '+draft.obj:'Placering: '+draft.obj):selected?'Valgt: '+selected.obj:O.KINDS.includes(tool)?'Nyt objekt: '+tool:'Tryk på et objekt';
+ $('objectRotation').value=p?p.rotation:placementRot;$('rotationValue').textContent=Math.round(p?p.rotation:placementRot)+'°';
+ $('objectScale').value=p?p.scale:placementScale;$('scaleValue').textContent=Math.round((p?p.scale:placementScale)*100)+' %';
+ $('confirmObject').disabled=!draft;$('cancelObject').disabled=!draft&&!selected;$('placementBar').hidden=mode!=='build'||editorInput!=='edit'||!draft||isTerrainTool();$('stageConfirm').disabled=!draft||!!(draft&&objectError(draft));$('stagePlacementStatus').textContent=draft?(objectError(draft)||'Klar til placering'):'';
+ for(const id of ['moveObject','copyObject','deleteObject','quickMove','quickCopy','quickDelete'])$(id).disabled=!selected;
+ $('placementStatus').textContent=draft?(objectError(draft)||'Klar til at bekræfte'):'Tryk i verden for at vælge placering.';
+}
+function setTransform(prop,value){if(mode!=='build')return;const selected=selection();if(draft||selected){if(!draft)draft={...selected};draft[prop]=value;}else if(prop==='rotation')placementRot=value;else placementScale=value;syncObjectPanel();}
+function selectObject(o){selectedId=o?.id||null;draft=null;if(o){placementRot=o.rotation;placementScale=o.scale;}syncObjectPanel();}
+function commitObject(){
+ if(mode!=='build'||!draft)return;
+ const error=objectError(draft);if(error){status(error);syncObjectPanel();return;}
+ remember();const old=world.placed.find(o=>o.id===draft.id),p=O.clean({...draft,id:old?old.id:O.newId()});
+ if(p.obj==='goal')world.placed=world.placed.filter(o=>o.obj!=='goal'||o.id===p.id);
+ if(old)world.placed=world.placed.map(o=>o.id===old.id?p:o);else world.placed.push(p);
+ draft=null;selectedId=p.id;placementRot=p.rotation;placementScale=p.scale;previewSignature='';buildUntil=performance.now()+360;changed(old?'Objekt opdateret':'Objekt placeret');
+}
+function deleteSelected(){const o=selection();if(!o||mode!=='build')return;remember();world.placed=world.placed.filter(p=>p.id!==o.id);clearObjectSelection();changed('Objekt fjernet');}
+function edit(hit){
+ if(mode!=='build'||!hit)return;
+ if(isTerrainTool()){remember();applyBrush(hit,brushSettings(hit));changed('Terræn opdateret');return;}
+ if(tool==='spawn'){const x=O.snap(hit.x,snapObjects),z=O.snap(hit.z,snapObjects);if(T.heightAt(world,x,z)<=WATER+.04||world.placed.some(o=>O.contains(o,x,z,.18))){status('Startpositionen skal være fri og tør.');return;}remember();world.spawn={x,z};changed('Startposition flyttet');return;}
+ if(tool==='select'||tool==='erase'||tool==='sample'){
+ const o=hitObject(hit);selectObject(o);
+ if(tool==='erase'){deleteSelected();return;}
+ if(tool==='sample'){if(o){tool=o.obj;category=Object.keys(categories).find(k=>categories[k].some(v=>v[0]===tool))||'Natur';channel=o.channel;if(o.obj==='enemy')enemyTemplate=E.config(o.enemy);if(o.obj==='npc')npcTemplate=D.config(o.npc);if(o.obj==='chest')chestTemplate=I.loot(o.loot);if(o.obj==='loot')lootTemplate=I.loot(o.loot);clearObjectSelection();}else{tool=T.dominantMaterial(world,hit.x,hit.z);category='Terræn';}renderTools();syncObjectPanel();}
+ return;
+ }
+ if(tool==='move'){const o=selection();if(!o){selectObject(hitObject(hit));return;}draft={...(draft||o),x:O.snap(hit.x,snapObjects),z:O.snap(hit.z,snapObjects)};}
+ else if(O.KINDS.includes(tool)){selectedId=null;draft=candidate(hit);if(randomNature&&['tree','pine','rock','flower','bush','mushroom'].includes(tool)){draft.rotation=Math.round(Math.random()*360);draft.scale=Math.round(clamp(placementScale*(.8+Math.random()*.4),.25,3)*20)/20;}}
+ hover=hit;syncObjectPanel();status(draft?(objectError(draft)||'Bekræft placering'):'Vælg et objekt');
+}
+function changeEnemy(key,value){if(mode!=='build')return;const p=draft||selection();if(p&&p.obj!=='enemy')return;if(!p&&tool!=='enemy')return;const cfg=E.config(key==='type'?{type:value,behavior:E.config(p?.enemy||enemyTemplate).behavior}:{...E.config(p?.enemy||enemyTemplate),[key]:value});if(p){if(!draft)draft={...p};draft.enemy=cfg;}else enemyTemplate=cfg;previewSignature='';syncObjectPanel();}
+for(const key of ['type','behavior','hp','speed','detect','patrol'])$('enemy'+key[0].toUpperCase()+key.slice(1)).onchange=ev=>changeEnemy(key,['type','behavior'].includes(key)?ev.target.value:Number(ev.target.value));
+function syncLootInputs(prefix,reward){const q=I.loot(reward);for(const k of ['gold','potion','shield','weapon','heal']){const el=$(prefix+k[0].toUpperCase()+k.slice(1));if(document.activeElement!==el)el.value=String(q[k]);}}
+function changeLoot(prefix,key,value){if(mode!=='build')return;const p=draft||selection(),kind=p?.obj||tool;if(prefix==='reward'){if(kind!=='npc')return;const cfg=D.config(p?.npc||npcTemplate);changeNPC('quest',Q.config({...cfg.quest,loot:I.loot({...cfg.quest.loot,[key]:value})}));return;}if(!['chest','loot'].includes(kind))return;const reward=I.loot({...(p?.loot||(kind==='chest'?chestTemplate:lootTemplate)),[key]:value});if(p){if(!draft)draft={...p};draft.loot=reward;}else if(kind==='chest')chestTemplate=reward;else lootTemplate=reward;previewSignature='';syncObjectPanel();}
+for(const prefix of ['loot','reward'])for(const k of ['gold','potion','shield','weapon','heal'])$(prefix+k[0].toUpperCase()+k.slice(1)).onchange=ev=>changeLoot(prefix,k,k==='weapon'?ev.target.value:Number(ev.target.value));
+function syncQuestEditor(cfg){
+ const q=Q.config(cfg.quest);syncLootInputs('reward',q.loot);$('questEnabled').value=String(q.enabled);$('questSettings').hidden=!q.enabled;
+ for(const k of ['kind','type','title','description','count','xp']){const el=$('quest'+k[0].toUpperCase()+k.slice(1));if(document.activeElement!==el)el.value=String(q[k]);}
+ const target=$('questTarget'),items=world.placed.filter(o=>o.obj==='checkpoint'),signature=JSON.stringify(items.map(o=>[o.id,o.x,o.z]))+'|'+q.target;
+ if(target.dataset.signature!==signature){target.dataset.signature=signature;target.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Vælg checkpoint';target.append(blank);for(const o of items){const option=document.createElement('option');option.value=o.id;option.textContent='Checkpoint ('+o.x.toFixed(1)+', '+o.z.toFixed(1)+')';target.append(option);}if(q.target&&!items.some(o=>o.id===q.target)){const missing=document.createElement('option');missing.value=q.target;missing.textContent='Mangler: tidligere checkpoint';target.append(missing);}}
+ target.value=q.target;$('questTargetRow').hidden=q.type!=='visit';$('questCountRow').hidden=q.type==='visit';$('questValidation').textContent=Q.issue(q,world.placed)||'Missionen kan gennemføres med de nuværende objekter.';
+}
+function changeQuest(k,value){
+ if(mode!=='build')return;const p=draft||selection();if(p&&p.obj!=='npc'||!p&&tool!=='npc')return;
+ const cfg=D.config(p?.npc||npcTemplate);changeNPC('quest',Q.config({...cfg.quest,[k]:value}));
+}
+for(const k of ['enabled','kind','type','title','description','count','target','xp'])$('quest'+k[0].toUpperCase()+k.slice(1)).onchange=ev=>changeQuest(k,k==='enabled'?ev.target.value==='true':['count','xp'].includes(k)?Number(ev.target.value):ev.target.value);
+function changeNPC(k,value){if(mode!=='build')return;const p=draft||selection();if(p&&p.obj!=='npc'||!p&&tool!=='npc')return;const cfg=D.config({...D.config(p?.npc||npcTemplate),[k]:value});if(p){if(!draft)draft={...p};draft.npc=cfg;}else npcTemplate=cfg;previewSignature='';syncObjectPanel();}
+for(const k of ['name','look','behavior','patrol','greeting','choiceA','replyA','choiceB','replyB'])$('npc'+k[0].toUpperCase()+k.slice(1)).onchange=ev=>changeNPC(k,k==='patrol'?Number(ev.target.value):ev.target.value);
+$('objectRotation').oninput=ev=>setTransform('rotation',+ev.target.value);
+$('objectScale').oninput=ev=>setTransform('scale',+ev.target.value);
+$('snapObjects').onchange=ev=>{snapObjects=ev.target.checked;};
+$('randomNature').onchange=ev=>{randomNature=ev.target.checked;};
+$('confirmObject').onclick=commitObject;$('stageConfirm').onclick=commitObject;$('stageCancel').onclick=()=>{clearObjectSelection();syncObjectPanel();};
+$('cancelObject').onclick=()=>{clearObjectSelection();syncObjectPanel();};
+$('selectObject').onclick=()=>{finishStroke();tool='select';setEditorInput('edit');syncObjectPanel();};
+$('moveObject').onclick=()=>{if(!selection())return;tool='move';setEditorInput('edit');status('Tryk på den nye placering');};
+$('copyObject').onclick=()=>{const o=selection();if(!o||o.obj==='goal'){status('Mål kan ikke kopieres.');return;}draft={...o,id:'',x:O.snap(clamp(o.x+.9*o.scale,-10.9,10.9),snapObjects)};tool=o.obj;selectedId=null;syncObjectPanel();};
+$('deleteObject').onclick=deleteSelected;
+window.addEventListener('keydown',ev=>{if(logicDraft){if(ev.key==='Escape'){ev.preventDefault();closeLogic();}return;}if(mode!=='build'||!$('hubPanel').hidden||/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName))return;if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='z'){ev.preventDefault();$(ev.shiftKey?'redo':'undo').onclick();return;}if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='y'){ev.preventDefault();$('redo').onclick();return;}if(ev.ctrlKey||ev.metaKey||ev.altKey)return;if(ev.key==='Escape'){clearObjectSelection();syncObjectPanel();}if(ev.key.toLowerCase()==='r'){ev.preventDefault();setTransform('rotation',O.angle(((draft||selection())?.rotation??placementRot)+15));}if(ev.key==='Enter'&&draft){ev.preventDefault();commitObject();}if(ev.key==='Delete')deleteSelected();});
+
+function logicNode(row,number,title,cls){
+ const node=document.createElement('section');node.className='logic-node '+cls;
+ const head=document.createElement('strong');head.textContent=number+' · '+title;node.append(head);row.append(node);return node;
+}
+function logicField(node,label,value,options,change,attrs={}){
+ const wrap=document.createElement('label');wrap.textContent=label;
+ const el=document.createElement(options?'select':attrs.multiline?'textarea':'input');
+ if(options){for(const [v,t] of options){const opt=document.createElement('option');opt.value=String(v);opt.textContent=t;el.append(opt);}}
+ else{el.type=attrs.type||'text';if(attrs.min!==undefined)el.min=attrs.min;if(attrs.max!==undefined)el.max=attrs.max;if(attrs.step!==undefined)el.step=attrs.step;if(attrs.maxLength)el.maxLength=attrs.maxLength;}
+ el.value=String(value??'');el.onchange=()=>change(attrs.type==='number'?Number(el.value):el.value);wrap.append(el);node.append(wrap);return el;
+}
+function logicTargets(kinds,id){
+ const options=[['','Vælg objekt']];
+ for(const o of world.placed)if(kinds.includes(o.obj)&&(o.obj!=='npc'||o.npc?.quest?.enabled)){const title=Object.values(categories).flat().find(v=>v[0]===o.obj)?.[2]||o.obj;options.push([o.id,(o.obj==='npc'?o.npc.name:title)+' ('+o.x.toFixed(1)+', '+o.z.toFixed(1)+')']);}
+ if(id&&!options.some(v=>v[0]===id))options.push([id,'Mangler: tidligere objekt']);
+ return options;
+}
+function logicConnector(row){const c=document.createElement('span');c.className='logic-connector';c.textContent='→';c.setAttribute('aria-hidden','true');row.append(c);}
+function renderLogic(){
+ if(!logicDraft)return;const list=$('logicList');list.replaceChildren();
+ $('logicTitleCount').textContent=logicDraft.length+' / '+L.LIMIT+' forbindelser';
+ $('logicAdd').disabled=logicDraft.length>=L.LIMIT;
+ if(!logicDraft.length){const p=document.createElement('p');p.textContent='Ingen forbindelser endnu. Tilføj en forbindelse for at få objekterne til at reagere på hinanden.';list.append(p);}
+ for(let i=0;i<logicDraft.length;i++){
+  const r=logicDraft[i],wrap=document.createElement('article');wrap.className='logic-rule';
+  const header=document.createElement('div');header.className='logic-rule-head';wrap.append(header);
+  const title=document.createElement('input');title.value=r.title;title.maxLength=60;title.setAttribute('aria-label','Forbindelsens navn');title.onchange=()=>{r.title=title.value||'Ny forbindelse';};header.append(title);
+  const en=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=r.enabled;check.onchange=()=>{r.enabled=check.checked;renderLogic();};en.append(check,document.createTextNode(' Aktiv'));header.append(en);
+  const copy=button('Kopiér',()=>{if(logicDraft.length<L.LIMIT){logicDraft.splice(i+1,0,L.rule({...r,id:O.newId(),title:r.title+' (kopi)'}));renderLogic();}});copy.disabled=logicDraft.length>=L.LIMIT;header.append(copy,button('Slet',()=>{logicDraft.splice(i,1);renderLogic();}));
+  const row=document.createElement('div');row.className='logic-flow';wrap.append(row);
+  const set=(k,v,redraw=false)=>{r[k]=v;if(redraw)renderLogic();else{warning.textContent=L.issue(r,world.placed)||'Klar · udløses én gang pr. gennemspilning';}};
+  const event=logicNode(row,1,'Hændelse','event');logicField(event,'Når',r.event,Object.entries(L.EVENTS),v=>{r.source='';set('event',v,true);});
+  if(L.EVENT_KINDS[r.event])logicField(event,'Kilde',r.source,logicTargets(L.EVENT_KINDS[r.event],r.source),v=>set('source',v));
+  if(r.event==='timer')logicField(event,'Sekunder',r.seconds,null,v=>set('seconds',v),{type:'number',min:0,max:600,step:.5});
+  if(r.event==='crystals')logicField(event,'Antal',r.amount,null,v=>set('amount',v),{type:'number',min:1,max:999,step:1});
+  logicConnector(row);
+  const cond=logicNode(row,2,'Betingelse','condition');logicField(cond,'Hvis',r.condition,Object.entries(L.CONDITIONS),v=>{r.conditionTarget='';set('condition',v,true);});
+  if(['crystals','gold','defeated'].includes(r.condition))logicField(cond,'Mindst antal',r.threshold,null,v=>set('threshold',v),{type:'number',min:1,max:999,step:1});
+  if(r.condition==='channel')logicField(cond,'Kanal',r.conditionChannel,[1,2,3,4].map(n=>[n,'Kanal '+n]),v=>set('conditionChannel',Number(v)));
+  if(r.condition==='quest')logicField(cond,'Mission hos',r.conditionTarget,logicTargets(['npc'],r.conditionTarget),v=>set('conditionTarget',v));
+  logicConnector(row);
+  const delay=logicNode(row,3,'Vent','delay');logicField(delay,'Sekunder',r.delay,null,v=>set('delay',v),{type:'number',min:0,max:60,step:.1});
+  logicConnector(row);
+  const act=logicNode(row,4,'Handling','action');logicField(act,'Gør',r.action,Object.entries(L.ACTIONS),v=>{r.target='';set('action',v,true);});
+  if(L.ACTION_KINDS[r.action])logicField(act,'Objekt',r.target,logicTargets(L.ACTION_KINDS[r.action],r.target),v=>set('target',v));
+  if(r.action==='channel')logicField(act,'Kanal',r.actionChannel,[1,2,3,4].map(n=>[n,'Kanal '+n]),v=>set('actionChannel',Number(v)));
+  if(r.action==='message')logicField(act,'Besked',r.message,null,v=>set('message',v),{maxLength:180});
+  const warning=document.createElement('p');warning.className='logic-validation';warning.textContent=L.issue(r,world.placed)||'Klar · udløses én gang pr. gennemspilning';wrap.append(warning);list.append(wrap);
+ }
+}
+function openLogic(){
+ if(mode!=='build'||!$('hubPanel').hidden)return;
+ resetCanvasInput();clearInput();setDrawer(null);logicDraft=clone(world.logic||[]);$('logicError').textContent='';$('logicOverlay').hidden=false;renderLogic();$('logicCancel').focus();
+}
+function closeLogic(){logicDraft=null;$('logicOverlay').hidden=true;}
+$('openLogic').onclick=openLogic;$('quickLogic').onclick=openLogic;$('logicCancel').onclick=closeLogic;
+$('logicAdd').onclick=()=>{if(logicDraft&&logicDraft.length<L.LIMIT){logicDraft.push(L.rule({id:O.newId()}));renderLogic();}};
+$('logicSave').onclick=()=>{
+ if(!logicDraft||mode!=='build')return;
+ try{const next=L.normalize(logicDraft),bad=next.filter(r=>r.enabled&&L.issue(r,world.placed));
+  if(bad.length){$('logicError').textContent='Ret '+bad.length+' ugyldige aktive forbindelser, eller slå dem fra.';return;}
+  if(JSON.stringify(next)!==JSON.stringify(world.logic)){remember();world.logic=next;changed('Logik gemt · '+next.length+' forbindelser');}
+  closeLogic();
+ }catch(e){$('logicError').textContent=e.message;}
+};
+function setMode(m){closeLogic();closeInventory();closeQuestLog();closeDialogue();finishStroke();flushRecovery(true);if(m==='build'&&mode==='play')playWorldId='';clearObjectSelection();resetCanvasInput();closeMobileMenu();$('mobileMission').setAttribute('aria-expanded','false');document.querySelector('.hud').classList.remove('mission-open');const prevMode=mode;if(prevMode==='build'&&m==='play')editorView={yaw,pitch,zoom,panX,panZ};mode=m;resetCombat();clearInput();taken.clear();channels.clear();opened.clear();rewarded=false;unlocked=false;closeHub();$('restart').hidden=m!=='play';won=false;noticePause=false;elapsed=0;health=3;checkpoint={...world.spawn};resetPlayer();if(m==='play'){yaw=V.behindHeading(player.dir);pitch=flat?.65:V.PLAY_PITCH;zoom=1;panX=panZ=0;}else if(prevMode==='play'&&editorView){({yaw,pitch,zoom,panX,panZ}=editorView);}else{zoom=1;panX=panZ=0;}hover=null;$('notice').hidden=true;app.classList.toggle('playing',m==='play');app.classList.toggle('creating',m==='build');setDrawer(null);$('build').classList.toggle('active',m==='build');$('play').classList.toggle('active',m==='play');$('touchControls').hidden=m!=='play';$('editorModes').hidden=m!=='build';setEditorInput('edit');$('modeTag').textContent=(m==='build'?'CREATOR MODE':'ADVENTURE MODE')+(flat?' · 2D':engine?' · 3D':' · Legacy');$('help').textContent=m==='build'?'Hold og træk for at forme · To fingre: flyt / zoom · Kamera: rotér':'Joystick/'+(menuPreferences.keyboard==='azerty'?'ZQSD':'WASD')+' · E: tal · I: rygsæk · H: drik · J: missioner · F: angreb (i luften ×2) · '+(menuPreferences.keyboard==='azerty'?'R':'Q')+': våben';rebuild();sync();status((m==='play'?'Eventyret begynder!':'Klar til at bygge')+(flat?' · 2D-reservetilstand':''));if(m==='play')canvas.focus({preventScroll:true});}
+let last=performance.now(),hudTime=0,renderScale=1,avgFrame=16.7,fpsCount=0,fpsStart=0,lastAdapt=0,graphicsMode='auto',renderStopped=false,lastDraw=0;
+let nextDrawAt=0,lastSampleAt=null,betaSamples=[],betaError='';
+function updatePerformance(now,ms){
+ if(ms>0&&ms<250)avgFrame=avgFrame*.94+ms*.06;
+ if(!fpsStart)fpsStart=now;
+ if(now-fpsStart>=1000){const fps=Math.round(fpsCount*1000/(now-fpsStart)),label=fps+' FPS · '+Math.round(renderScale*100)+' %';$('fpsReadout').textContent=label;$('gameFPS').textContent=label;fpsStart=now;fpsCount=0;}
+ if(graphicsMode==='auto'&&now-lastAdapt>2400){const prev=renderScale;renderScale=R.adaptiveRenderScale(renderScale,R.frameSummary(betaSamples.slice(-60)),coarseDevice,menuPreferences.fps);lastAdapt=now;if(renderScale!==prev){nextDrawAt=0;lastSampleAt=null;betaSamples=[];}}
+}
+function frame(now){
+ const started=performance.now(),ms=Math.max(0,now-last);last=now;
+ if(renderStopped)return;
+ if(document.hidden||!$('hubPanel').hidden){fpsStart=0;fpsCount=0;nextDrawAt=0;lastSampleAt=null;requestAnimationFrame(frame);return;}
+ try{
+ const paused=mode==='play'&&(won||noticePause||dialogSession||questOpen||inventoryOpen);if(!paused)updatePerformance(now,ms);else{fpsStart=0;fpsCount=0;lastSampleAt=null;}tickStroke(now);if(!paused)for(const dt of R.frameSteps(ms))physics(dt);if(mode==='play'){const attackDisabled=!C.canAttack(combat,player,elapsed)||won||noticePause||!!dialogSession||questOpen||inventoryOpen,swapDisabled=C.progress(combat,elapsed)>=0||won||!!dialogSession||questOpen||inventoryOpen;if($('attack').disabled!==!!attackDisabled)$('attack').disabled=!!attackDisabled;if($('weaponSwap').disabled!==!!swapDisabled)$('weaponSwap').disabled=!!swapDisabled;}
+ if(mode==='play'&&!paused&&now-hudTime>500){syncStats();hudTime=now;}
+ const size=R.resolutionFor(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio||1,renderScale,graphicsMode,coarseDevice),w=size.width,h=size.height;
+ const resized=w!==canvas.width||h!==canvas.height;
+ if(!R.frameAllowed(now,lastDraw,!!paused,w,h,canvas.width,canvas.height)){requestAnimationFrame(frame);return;}
+ const schedule=R.frameSchedule(now,nextDrawAt,menuPreferences.fps,resized);nextDrawAt=schedule.next;if(!schedule.draw){requestAnimationFrame(frame);return;}
+ lastDraw=now;if(!paused)fpsCount++;if(resized&&!engine){canvas.width=w;canvas.height=h;}
+ if(flat)drawFlat(now);else{cam=camera(now,w/h);updateOcclusion(cam);if(engine){dynamic(now);engine.draw(cam,w,h,now);}else{gl.viewport(0,0,w,h);gl.clearColor(.61,.84,.98,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);for(let k of ['eye','R','U','F'])gl.uniform3fv(u[k],cam[k]);gl.uniform1f(u.aspect,cam.aspect);gl.uniform1f(u.focal,cam.focal);gl.uniform1f(u.opacity,1);for(const g of staticGroups)if(g.material===0)drawBuffer(staticBuf,g.count,g.start);dynamic(now);if(occlusionIds.size){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1f(u.opacity,.17);for(const g of staticGroups)if(g.material===1)drawBuffer(staticBuf,g.count,g.start);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(u.opacity,1);}}}
+ if(!paused){if(lastSampleAt!==null&&now-lastSampleAt<=250&&now>lastSampleAt){betaSamples.push({gap:now-lastSampleAt,cpu:Math.max(0,performance.now()-started)});if(betaSamples.length>120)betaSamples.shift();}lastSampleAt=now;}
+ requestAnimationFrame(frame);
+ }catch(err){renderStopped=true;betaError='render-error';console.error('WorldForge render error',err);clearInput();try{finishStroke();}catch{}flushRecovery();$('bootWarning').hidden=false;$('bootError').textContent='Grafikfejl: '+String(err.message||err)+'. Prøv reservetilstand nedenfor.';}
+}
+
+// Continuous, time-based brush with one undo snapshot per gesture.
+let drag=null,stroke=null,pinch=null,gestureLock=false;
+const canvasPointers=new Map();
+function setEditorInput(value){
+  if(value!==editorInput)finishStroke();
+  editorInput=value;hover=null;previewSignature='';
+  $('editInput').classList.toggle('active',value==='edit');$('cameraInput').classList.toggle('active',value==='camera');
+  $('editInput').setAttribute('aria-pressed',String(value==='edit'));$('cameraInput').setAttribute('aria-pressed',String(value==='camera'));if(world)syncObjectPanel();
+}
+$('editInput').onclick=()=>setEditorInput('edit');$('cameraInput').onclick=()=>setEditorInput('camera');
+function stamp(hit){
+  if(!stroke||!hit)return false;
+  const changed=applyBrush(hit,stroke.settings);
+  if(changed){stroke.changed=true;stroke.pending=true;flatGround=null;buildUntil=performance.now()+360;}
+  return changed;
+}
+function refreshStroke(now,force=false){
+  if(!stroke||!stroke.pending||(!force&&now-stroke.lastRefresh<90))return;
+  stroke.lastRefresh=now;stroke.pending=false;
+  if(engine){
+    engine.setDressingVisible(false);
+    if(T.PAINT_KINDS.includes(stroke.settings.kind))engine.setPaint(T.paintBuffers(world));
+    else engine.setTerrain(T.makeMesh(world,false));
+  }else if(!flat)rebuild();
+}
+function beginStroke(hit,id,delayed=false){
+  if(!hit)return;
+  // Save the before-state once; a cancelled/no-op gesture leaves history unchanged.
+  stroke={id,settings:brushSettings(hit),hit,lastHit:hit,before:snapshot(),changed:false,pending:false,lastTick:performance.now(),lastRefresh:-Infinity,initial:hit,started:!delayed};
+  hover=hit;if(!delayed){stamp(hit);refreshStroke(performance.now());}
+}
+function startDelayedStroke(){if(!stroke||stroke.started)return;stroke.started=true;stamp(stroke.initial);if(stroke.hit){for(const p of T.strokePoints(stroke.initial,stroke.hit,stroke.settings.radius))stamp(p);stroke.lastHit=stroke.hit;}stroke.lastTick=performance.now();}
+function moveStroke(hit){
+  if(!stroke)return;
+  stroke.hit=hit;hover=hit;if(!stroke.started)return;
+  if(!hit){stroke.lastHit=null;return;}
+  const points=T.strokePoints(stroke.lastHit,hit,stroke.settings.radius);
+  for(const p of points)stamp(p);
+  if(points.length){stroke.lastHit=hit;stroke.lastTick=performance.now();}
+  refreshStroke(performance.now());
+}
+function tickStroke(now){
+  if(!stroke)return;
+  if(!stroke.started){if(now-stroke.lastTick<120)return;startDelayedStroke();}
+  if(stroke.hit&&now-stroke.lastTick>=65){stamp(stroke.hit);stroke.lastTick=now;stroke.lastHit=stroke.hit;}
+  refreshStroke(now);
+}
+function finishStroke(){
+  if(!stroke)return;
+  const done=stroke;stroke=null;
+  if(done.changed){history.push(done.before);if(history.length>24)history.shift();future=[];markDirty();changed('Penselstrøg gemt · kan fortrydes');}
+}
+function resetCanvasInput(){finishStroke();drag=null;pinch=null;gestureLock=false;const ids=[...canvasPointers.keys()];canvasPointers.clear();for(const id of ids)try{if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}catch{}hover=null;}
+function panCamera(dx,dy){if(mode!=='build')return;const unit=(flat?32:32*1.14)*zoom/Math.max(1,canvas.clientHeight),x=-dx*unit,z=-dy*unit;panX=clamp(panX+x*Math.cos(yaw)+z*Math.sin(yaw),-17,17);panZ=clamp(panZ-x*Math.sin(yaw)+z*Math.cos(yaw),-17,17);}
+function pair(){const p=[...canvasPointers.values()];if(p.length<2)return null;return {d:Math.max(1,Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y)),x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};}
+canvas.addEventListener('contextmenu',ev=>ev.preventDefault());
+canvas.addEventListener('pointerdown',ev=>{
+  if(!$('hubPanel').hidden||logicDraft||mode==='play'&&(won||noticePause||dialogSession||questOpen||inventoryOpen))return;
+  ev.preventDefault();try{canvas.setPointerCapture(ev.pointerId)}catch{}
+  canvasPointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+  if(canvasPointers.size>=2){finishStroke();drag=null;pinch=pair();gestureLock=true;hover=null;return;}
+  if(gestureLock)return;
+  const orbit=mode==='play'||editorInput==='camera'||ev.button===2||ev.button===1||ev.shiftKey;
+  if(mode==='build'&&!orbit&&isTerrainTool()){beginStroke(pick(ev),ev.pointerId,ev.pointerType==='touch');return;}
+  drag={id:ev.pointerId,x:ev.clientX,y:ev.clientY,lastX:ev.clientX,lastY:ev.clientY,moved:false,orbit,pan:mode==='build'&&(ev.button===1||ev.shiftKey)};
+});
+canvas.addEventListener('pointermove',ev=>{
+  if(canvasPointers.has(ev.pointerId))canvasPointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+  if(gestureLock){const next=pair();if(next&&pinch){zoom=cameraZoom(zoom*pinch.d/next.d);if(mode==='build')panCamera(next.x-pinch.x,next.y-pinch.y);else{const delta=flat?M.cameraDelta(next.x-pinch.x,next.y-pinch.y,menuPreferences,true):V.orbitInput(next.x-pinch.x,next.y-pinch.y,menuPreferences,true);yaw+=delta.yaw;pitch=cameraPitch(pitch+delta.pitch);}}pinch=next;return;}
+  if(stroke&&stroke.id===ev.pointerId){ev.preventDefault();moveStroke(pick(ev));return;}
+  if(drag&&drag.id===ev.pointerId){
+    if(Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y)>5)drag.moved=true;
+    if(drag.moved&&drag.orbit){if(drag.pan)panCamera(ev.clientX-drag.lastX,ev.clientY-drag.lastY);else{const delta=mode==='play'&&!flat?V.orbitInput(ev.clientX-drag.lastX,ev.clientY-drag.lastY,menuPreferences):M.cameraDelta(ev.clientX-drag.lastX,ev.clientY-drag.lastY,menuPreferences);yaw+=delta.yaw;pitch=cameraPitch(pitch+delta.pitch);}hover=null;}
+    drag.lastX=ev.clientX;drag.lastY=ev.clientY;
+  }else if(mode==='build'&&editorInput==='edit')hover=pick(ev);
+});
+function endPointer(ev,cancel){
+  if(!canvasPointers.has(ev.pointerId))return;
+  canvasPointers.delete(ev.pointerId);
+  if(stroke&&stroke.id===ev.pointerId){if(!cancel){startDelayedStroke();moveStroke(pick(ev));}finishStroke();}
+  if(drag&&drag.id===ev.pointerId){if(!cancel&&!drag.orbit&&!drag.moved&&!gestureLock){const hit=pick(ev);hover=hit;edit(hit);}drag=null;}
+  if(gestureLock){pinch=pair();if(canvasPointers.size===0)gestureLock=false;}
+}
+canvas.addEventListener('pointerup',e=>endPointer(e,false));
+for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>endPointer(e,true));
+canvas.addEventListener('pointerleave',()=>{if(!stroke)hover=null;});
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=cameraZoom(zoom+Math.sign(e.deltaY)*.10);if(mode==='play'&&!flat)manualZoomUntil=performance.now()+450;},{passive:false});
+window.addEventListener('blur',resetCanvasInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetCanvasInput();});
+
+const moveKey=e=>M.movementKey(e.key,menuPreferences.keyboard);
+window.addEventListener('keydown',e=>{
+ const action=M.actionKey(e.key,menuPreferences.keyboard);
+ if(inventoryOpen){if(action==='settings'||action==='inventory'){e.preventDefault();closeInventory();syncQuestHUD();syncInventoryHUD();}return;}
+ if(questOpen){if(action==='settings'||action==='quests'){e.preventDefault();closeQuestLog();syncQuestHUD();}return;}
+ if(dialogSession){if(action==='settings'){e.preventDefault();closeDialogue();}return;}
+ if(/^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/.test(e.target?.tagName||'')||e.target?.isContentEditable||mode!=='play'||won||noticePause||!$('hubPanel').hidden||e.metaKey||e.ctrlKey||e.altKey)return;
+ const direction=moveKey(e);
+ if(direction){e.preventDefault();pressedMovement.set(e.code||e.key,direction);held=M.heldDirections(pressedMovement);return;}
+ if(!action)return;e.preventDefault();if(e.repeat)return;
+ const handler={inventory:toggleInventory,potion:drinkPotion,quests:toggleQuestLog,talk,jump,attack,weapon:swapWeapon,settings:()=>openHub('settings')}[action];handler?.();
+});
+window.addEventListener('keyup',e=>{pressedMovement.delete(e.code||e.key);held=M.heldDirections(pressedMovement);});
+window.addEventListener('blur',clearInput);$('jump').onpointerdown=e=>{e.preventDefault();jump();};$('jump').onclick=e=>{if(e.detail===0)jump();};$('attack').onpointerdown=e=>{e.preventDefault();attack();};$('attack').onclick=e=>{if(e.detail===0)attack();};$('weaponSwap').onclick=swapWeapon;$('bothWeapons').onchange=e=>{if(mode!=='build')return;remember();world.bothWeapons=e.target.value==='true';sync();scheduleRecovery();};$('startingWeapon').onchange=e=>{if(mode!=='build')return;remember();world.weapon=C.weaponKey(e.target.value);sync();scheduleRecovery();};$('build').onclick=()=>setMode('build');$('play').onclick=()=>startBuilderTest();$('rotL').onclick=()=>yaw-=Math.PI/6;$('rotR').onclick=()=>yaw+=Math.PI/6;$('zoomIn').onclick=()=>zoom=mode==='play'?cameraZoom(zoom-.13):clamp(zoom-.13,.48,1.9);$('zoomOut').onclick=()=>zoom=mode==='play'?cameraZoom(zoom+.13):clamp(zoom+.13,.48,1.9);$('home').onclick=()=>{yaw=mode==='play'?V.behindHeading(player.dir):.65;pitch=mode==='play'&&!flat?V.PLAY_PITCH:.65;zoom=1;panX=panZ=0;resetFollow();};$('brush').oninput=e=>{brush=+e.target.value;$('brushval').textContent=brush.toFixed(2);};$('strength').oninput=e=>{brushStrength=+e.target.value/100;$('strengthval').textContent=e.target.value+' %';};$('softness').oninput=e=>{brushSoft=+e.target.value/100;$('softnessval').textContent=e.target.value+' %';};$('undo').onclick=()=>{finishStroke();if(history.length&&mode==='build'){future.push(snapshot());restoreSnapshot(history.pop());markDirty();changed('Ændring fortrudt');}};$('redo').onclick=()=>{finishStroke();if(future.length&&mode==='build'){history.push(snapshot());restoreSnapshot(future.pop());markDirty();changed('Ændring gentaget');}};
+for(const [id,prop] of [['worldname','name'],['mission','mission'],['hero','hero'],['outfit','outfit'],['skin','skin'],['hair','hair'],['hat','hat']])$(id).onchange=e=>{remember();world[prop]=e.target.value.trim()||'Min verden';if(prop==='hero'){world.outfit=world.hero==='builder'?'purple':'blue';world.hair=world.hero==='builder'?'pink':'brown';}sync();scheduleRecovery();};
+$('heroScale').onchange=ev=>{finishStroke();remember();world.heroScale=S.heroScale(ev.target.value);sync();scheduleRecovery();status('Karakterstørrelse opdateret');};
+function replace(w,s){closeLogic();const next=validate(w);finishStroke();flushRecovery(true);clearObjectSelection();remember();currentId='';playWorldId='';world=next;dirty=false;flatGround=null;setMode('build');saveLabel('Ikke gemt i bibliotek');status(s);}
+$('newworld').onclick=()=>{if(saving){status('En verden er ved at blive gemt.');return;}if(allowReplace()&&confirm('Opret en tom verden? Du kan fortryde ændringen.')){replace(baseWorld(false),'Ny verden oprettet');markDirty();scheduleRecovery();}};$('demo').onclick=()=>{if(saving){status('En verden er ved at blive gemt.');return;}if(allowReplace()&&confirm('Gendan demonstrationsverdenen? Du kan fortryde ændringen.')){replace(freshDemo(),'Demo gendannet');markDirty();scheduleRecovery();}};$('save').onclick=saveWorld;$('export').onclick=()=>{finishStroke();const blob=new Blob([JSON.stringify(world,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(world.name.replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'worldforge')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);status('Verden eksporteret.');};$('import').onclick=()=>{if(!saving)$('file').click();else status('En verden er ved at blive gemt.');};let importRequest=0;$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;finishStroke();const request=++importRequest,rev=revision;try{if(f.size>3000000)throw Error('Filen er for stor.');const imported=validate(JSON.parse(await f.text()));if(!R.importStillCurrent(request,importRequest,revision,rev))throw Error('Verden er ændret under import. Vælg filen igen.');if(!allowReplace())return;replace(imported,'Verden importeret.');markDirty();scheduleRecovery();}catch(err){if(request===importRequest)status('Importfejl: '+err.message);}};
+$('noticeClose').onclick=()=>{if(won)setMode('play');else $('notice').hidden=true;};$('toggleTools').onclick=()=>toggleDrawer('library');$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.querySelector('.stage').requestFullscreen)await document.querySelector('.stage').requestFullscreen();else status('Fuld skærm understøttes ikke i denne browser.');}catch(e){status('Fuld skærm kunne ikke aktiveres.');}};window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+// Local game hub, progression and multi-world storage.
+// Storage is initialized by bootstrap before game.js runs.
+let profile=M.normalizeProfile(storage.get('wf-profile',{xp:0,completed:{}})),library=storage.get('wf-library',[]);if(!Array.isArray(library))library=[];
+function saveProfile(){return storage.write({'wf-profile':profile}).then(ok=>{if(!ok)status('Profilen kunne ikke gemmes lokalt.');return ok;});}
+function refreshAchievements(){const result=M.evaluateAchievements(profile,campaigns,library.length);profile=result.profile;return result;}
+function achievementMessage(list){return list?.length?' · Præstation: '+list.map(a=>a.name).join(', '):'';}
+function award(){if(rewarded)return {xp:0,record:false,levelUp:false,level:1+Math.floor(profile.xp/250)};rewarded=true;
+ const result=M.completeRun(profile,{id:R.runIdentity(playWorldId,currentId,world.name),title:world.name,seconds:elapsed,crystals:taken.size,at:Date.now()});
+ profile=result.profile;const unlocked=refreshAchievements();void saveProfile();return {...result,newly:unlocked.newly};
+}
+async function saveWorld(){
+ if(saving||mode!=='build')return;
+ finishStroke();clearTimeout(autoTimer);autoTimer=null;autoPending=false;
+ const id=currentId||globalThis.crypto?.randomUUID?.()||'w'+Date.now(),rev=revision;
+ if(!library.some(v=>v.id===id)&&library.length>=30){status('Biblioteket har 30 verdener. Eksportér eller slet en verden før du gemmer en ny.');scheduleRecovery();return;}
+ currentId=id;saving=true;$('save').disabled=$('quickSave').disabled=true;saveLabel('Gemmer…');
+ const next=M.upsertWorld(library,id,clone(world),Date.now()),item=next[0];
+ const ok=await storage.write({'wf-library':next,'worldforge-v1-current':item.world,'wf-current-id':id,'wf-recovery':null});
+ saving=false;$('save').disabled=$('quickSave').disabled=false;
+ if(ok){library=next;if(revision===rev){dirty=false;saveLabel('Gemt · '+storage.backend);}const unlocked=refreshAchievements();if(unlocked.changed)void saveProfile();status('Verden gemt i Mine verdener.'+achievementMessage(unlocked.newly));}
+ else{if(!dirty)markDirty();saveLabel('Kunne ikke gemme');status('Lagring mislykkedes – eksportér som JSON.');}
+ if(dirty)scheduleRecovery();
+}
+function campaignWorld(id){if(A.ADVENTURES.some(a=>a[0]===id))return validate(A.buildAdventure(id));let w=baseWorld(id==='emerald');if(id==='emerald')return freshDemo();const t=(x,z)=>w.cells[idx(x,z)],o=(x,z,obj,ch=1)=>{Object.assign(t(x,z),{obj,channel:ch})};w.spawn={x:-8,z:0};if(id==='temple'){w.name='The Lost Temple';w.mission='switches';for(let z=-H;z<=H;z++)for(let x=-H;x<=H;x++){let q=t(x,z);q.ground=Math.abs(z)>6?'water':'sand';if(z===-3||z===3)q.ground='stone';if(x%4===0&&Math.abs(z)===2)o(x,z,'arch');}for(let x=-5;x<=5;x+=2){o(x,2,'torch');o(x,-2,'rock');}o(-5,0,'switch',1);o(-2,0,'gate',1);o(0,0,'checkpoint');o(2,1,'switch',2);o(4,0,'gate',2);o(6,-1,'spikes');o(8,0,'goal');const level=validate(w),sw=level.placed.find(o=>o.obj==='switch'&&o.channel===2),gate=level.placed.find(o=>o.obj==='gate'&&o.channel===2);if(sw&&gate)level.logic=L.normalize([{id:'temple-gate',title:'Den forsinkede port',event:'switch',source:sw.id,delay:1.5,action:'openGate',target:gate.id},{id:'temple-message',title:'Portens varsel',event:'switch',source:sw.id,action:'message',message:'Den gamle port åbner om et øjeblik…'}]);return level;}else if(id==='sky'){w.name='Skyline Sprint';w.mission='time';for(let z=-H;z<=H;z++)for(let x=-H;x<=H;x++){let q=t(x,z);q.ground=Math.abs(z)>2?'water':'grass';q.h=0;}for(let x=-6;x<=6;x+=3){o(x,0,'block');o(x,1,'flower');o(x,-1,'spring');}o(-3,1,'checkpoint');o(8,0,'goal');}else{w.name='Crystal Valley';w.mission='collect';for(let x=-8;x<=8;x++)for(let z=-7;z<=7;z++)if(Math.abs(z)>2&&Math.abs(Math.sin(x*2+z))>.86)o(x,z,'pine');for(let [x,z] of [[-5,0],[-1,-1],[2,1],[5,0],[7,2]])o(x,z,'crystal');o(-2,0,'checkpoint');o(1,2,'enemy');o(3,-1,'chest');o(8,0,'goal');const level=validate(w);level.bothWeapons=false;const chest=level.placed.find(o=>o.obj==='chest');if(chest)chest.loot=I.loot({gold:35,potion:2,shield:2,weapon:'hammer'});const early=O.clean({id:'valley-supply',obj:'loot',x:-6,z:-1.25,rotation:0,scale:1,loot:{gold:8,potion:1}});if(!O.placement(level,early,(x,z)=>T.heightAt(level,x,z),WATER))level.placed.push(early);for(const [id,type,x,z,behavior] of [['valley-hunter','hunter',-3,1.8,'patrol'],['valley-guardian','guardian',6,-1.5,'guard']]){const e=O.clean({id,obj:'enemy',x,z,rotation:0,scale:1,channel:1,enemy:{type,behavior}});if(!O.placement(level,e,(x,z)=>T.heightAt(level,x,z),WATER)&&!level.placed.some(q=>O.contains(q,x,z,.2)))level.placed.push(e);}const guide=O.clean({id:'valley-guide',obj:'npc',x:-7,z:.85,rotation:180,scale:1,channel:1,npc:{name:'Elias',look:'guide',quest:{enabled:true,kind:'main',type:'collect',title:'Dalen vågner',description:'Find to krystaller i dalen, og vend tilbage til mig. Derefter kan du fortsætte mod flaget.',count:2,xp:50,loot:{gold:20,potion:1}},greeting:'Velkommen til Crystal Valley! Er du klar til et eventyr?',choiceA:'Hvor finder jeg krystallerne?',replyA:'Følg dalen mod øst. Find alle fem krystaller, og gå til det røde flag.',choiceB:'Hvad med fjenderne?',replyB:'Skovjægeren er hurtig, men stenvogteren er langsom. Hold afstand, når du ser den orange angrebsmarkering.'}});if(!O.placement(level,guide,(x,z)=>T.heightAt(level,x,z),WATER))level.placed.push(guide);const cp=level.placed.find(o=>o.obj==='checkpoint');const ranger=O.clean({id:'valley-ranger',obj:'npc',x:-5.5,z:1.55,rotation:180,scale:1,channel:1,npc:{name:'Freya',look:'ranger',greeting:'Kan du hjælpe mig med at undersøge den gamle lejr?',quest:{enabled:true,kind:'side',type:'visit',title:'Den gamle lejr',description:'Besøg dalens checkpoint og vend tilbage til mig.',target:cp?.id||'',xp:25,loot:{gold:15,shield:1}}}});if(cp&&!O.placement(level,ranger,(x,z)=>T.heightAt(level,x,z),WATER))level.placed.push(ranger);if(level.placed.some(o=>o.id==='valley-guide')&&level.placed.some(o=>o.id==='valley-guardian'))level.logic=L.normalize([{id:'valley-guardian-awake',title:'Vogteren vågner',event:'quest',source:'valley-guide',action:'activateEnemy',target:'valley-guardian'},{id:'valley-guardian-message',title:'Vogterens varsel',event:'quest',source:'valley-guide',action:'message',message:'Stenvogteren er vågnet i den østlige del af dalen!'}]);return level;}return w;}
+const campaigns=[['emerald','The Emerald Isles','Udforsk · 5 krystaller','🌴'],['temple','The Lost Temple','Gåder · 2 kontaktkanaler','🏛'],['sky','Skyline Sprint','Tidsløb · 60 sekunder','⏱'],['valley','Crystal Valley','Eventyr · 5 krystaller · NPC-missioner','💎'],...A.ADVENTURES];
+function button(label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;return b;}
+function card(parent,title,sub,icon,actions,meta=null){let a=document.createElement('article');a.className='worldcard';let art=document.createElement('div');art.className='worldart';art.textContent=icon;if(meta){art.classList.add('adventure-art','art-'+meta.theme);const tag=document.createElement('span');tag.className='adventure-difficulty';tag.textContent=meta.difficulty;art.append(tag);}let h=document.createElement('h4');h.textContent=title;let p=document.createElement('p');p.textContent=sub;let d=document.createElement('div');d.className='cardactions';actions.forEach(([l,f])=>d.append(button(l,f)));a.append(art,h,p,d);if(meta){const desc=document.createElement('p');desc.className='adventure-story';desc.textContent=meta.story;a.append(desc);}parent.append(a);return a;}
+function closeHub(){app.classList.remove('menu-open');$('hubPanel').hidden=true;$('workspace').hidden=false;$('hub').classList.remove('active');}
+let menuView='home',menuPreferences=M.accessPreferences(storage.get('wf-menu-settings',null));
+const motionQuery=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+let audioContext=null,lastSfx=0,settingsWrite=0;
+function armAudio(){
+ if(!menuPreferences.sound||menuPreferences.volume===0)return;
+ try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;if(!audioContext)audioContext=new Audio();if(audioContext.state==='suspended')void audioContext.resume().catch(()=>{});}catch{}
+}
+document.addEventListener('pointerdown',armAudio,{passive:true,capture:true});
+document.addEventListener('keydown',armAudio,true);
+const sfxNotes={jump:[[340,.09]],attack:[[175,.09]],crystal:[[660,.08],[880,.12]],damage:[[145,.12]],win:[[523,.10],[659,.10],[784,.18]],test:[[440,.12],[660,.12]]};
+function playSfx(kind,force=false){
+ if(!menuPreferences.sound||!menuPreferences.volume||!audioContext||audioContext.state!=='running')return;
+ const now=audioContext.currentTime;if(!force&&now-lastSfx<.045)return;lastSfx=now;
+ let start=now;try{for(const [hz,duration] of sfxNotes[kind]||[]){const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type='sine';osc.frequency.value=hz;gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,.12*menuPreferences.volume/100),start+.012);gain.gain.exponentialRampToValueAtTime(.0001,start+duration);osc.connect(gain);gain.connect(audioContext.destination);osc.start(start);osc.stop(start+duration+.01);osc.onended=()=>{osc.disconnect();gain.disconnect();};start+=duration*.85;}}catch{}
+}
+function applyMotion(){const reduced=M.effectiveReducedMotion(menuPreferences,!!motionQuery?.matches);app.classList.toggle('wf-reduced-motion',reduced);if(engine)engine.setReducedMotion(reduced);}
+motionQuery?.addEventListener?.('change',applyMotion);
+
+function selectMenu(value){
+ menuView=M.view(value);
+ for(const id of M.VIEWS){$('page-'+id).hidden=id!==menuView;const nav=$('nav-'+id);nav.classList.toggle('active',id===menuView);nav.setAttribute('aria-current',id===menuView?'page':'false');}
+ $('menuBreadcrumb').textContent=M.LABELS[menuView];$('menuHeading').textContent=menuView==='home'?'Dit næste eventyr':M.LABELS[menuView];
+ $('menuMain').scrollTop=0;
+ if(menuView==='library')renderLibrary();
+ if(menuView==='adventures')renderCampaignBrowser();
+ if(menuView==='profile')renderMenuProfile();
+ if(menuView==='achievements')renderAchievements();
+ if(menuView==='settings')renderBetaDiagnostics();
+ if(menuView==='character')renderMenuCharacter();
+}
+function worldIssues(){return R.inspectWorld(world,{bounds:O.bounds,height:(x,z)=>T.heightAt(world,x,z),water:WATER,contains:O.contains,questIssue:Q.issue,logicIssue:L.issue});}
+function showWorldChecks(){finishStroke();const issues=worldIssues(),list=$('worldCheckResults');list.replaceChildren();if(!issues.length){const p=document.createElement('p');p.textContent='Ingen strukturelle problemer fundet. Gennemspil stadig banen.';list.append(p);}for(const issue of issues){const p=document.createElement('p');p.className=issue.severity==='error'?'world-check-error':'world-check-warning';p.textContent=(issue.severity==='error'?'Fejl: ':'Bemærk: ')+issue.message;list.append(p);}return issues;}
+function startBuilderTest(){if(saving){status('En verden er ved at blive gemt.');return;}if(mode==='build'){const issues=showWorldChecks();if(issues.some(i=>i.severity==='error')){setDrawer('world');status('Ret fejlene i banekontrollen før spiltest.');return;}if(issues.length&&!confirm('Banekontrollen fandt '+issues.length+' bemærkninger. Vil du teste alligevel?')){setDrawer('world');return;}playWorldId='';}setMode('play');}
+function allowReplace(){finishStroke();if(saving){status('En verden er ved at blive gemt.');return false;}return !dirty||confirm('Den aktive verden har ikke-gemte ændringer. Vil du skifte verden? Du kan vælge Annuller og gemme først.');}
+function launchCampaign(id,edit=false){if(!allowReplace())return;try{replace(campaignWorld(id),edit?'Eventyr indlæst i editor':'Eventyr klar');if(!edit){playWorldId=id;setMode('play');}else{markDirty();scheduleRecovery();}}catch(e){status('Eventyret kunne ikke åbnes: '+e.message);}}
+function renderMenuProfile(){
+ const p=M.profileStats(profile,campaigns);
+ $('profileStats').textContent=profile.name+(M.achievementTitle(profile)?' · '+M.achievementTitle(profile):'')+' · Niveau '+p.level+' · '+p.xp+' XP';
+ $('menuLevel').textContent=String(p.level);$('menuXP').textContent=String(p.xp);$('menuCompleted').textContent=p.done+' / '+p.total;
+ $('menuXPBar').value=p.progress;$('menuNextXP').textContent=p.next+' XP til niveau '+(p.level+1);
+ $('campaignProgress').textContent=p.done+' / '+p.total+' eventyr gennemført';
+ const list=$('menuRecords');list.replaceChildren();
+ for(const [id,title] of campaigns){const row=document.createElement('div'),name=document.createElement('strong'),record=document.createElement('span');name.textContent=title;record.textContent=Number.isFinite(profile.completed[id])&&profile.completed[id]>0?'Rekord · '+profile.completed[id]+' sek.':'Ikke gennemført';row.append(name,record);list.append(row);}
+ $('menuProfileName').value=profile.name;
+ $('menuProfileTitle').textContent=M.achievementTitle(profile)||'Ingen aktiv titel';
+ const achievementRows=M.achievementRows(profile,campaigns,library.length);
+ $('menuAchievementSummary').textContent=achievementRows.filter(a=>a.earned).length+' / '+achievementRows.length+' præstationer · '+achievementRows.filter(a=>a.earned&&!a.claimed).length+' belønninger klar';
+ $('menuProfileInitial').textContent=Array.from(profile.name)[0]?.toUpperCase()||'E';
+ $('menuRank').textContent='Niveau '+p.level+' · '+(p.level<5?'Rekrut':p.level<10?'Eventyrer':p.level<20?'Veteran':'Mester');
+ $('menuQuestCount').textContent=String(Object.keys(profile.questRewards).length);
+ $('menuWorldCount').textContent=String(p.worlds);
+ $('menuSavedCount').textContent=String(library.length);
+ $('menuRunCount').textContent=String(profile.stats.runs);
+ $('menuCrystalCount').textContent=String(profile.stats.crystals);
+ $('menuTimeCount').textContent=M.durationLabel(profile.stats.seconds);
+ $('menuRunXP').textContent=String(profile.stats.runXP);
+ $('menuQuestXP').textContent=String(profile.stats.questXP);
+ const history=$('menuRunHistory');history.replaceChildren();
+ if(!profile.history.length){const empty=document.createElement('p');empty.className='menu-empty';empty.textContent='Gennemfør et eventyr for at starte din historik.';history.append(empty);}
+ for(const r of profile.history){const row=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('span');title.textContent=r.title;detail.textContent=M.durationLabel(r.seconds)+' · +'+r.xp+' XP'+(r.record?' · Rekord':'');row.append(title,detail);history.append(row);}
+ const custom=$('menuCustomRecords');custom.replaceChildren();const ids=new Set(campaigns.map(c=>c[0]));
+ for(const [id,time] of Object.entries(profile.completed).filter(([id])=>!ids.has(id)).sort((a,b)=>a[1]-b[1])){const row=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('span');title.textContent=library.find(w=>w.id===id)?.world?.name||profile.history.find(r=>r.id===id)?.title||id.replace(/^custom:/,'');detail.textContent=M.durationLabel(time);row.append(title,detail);custom.append(row);}
+ if(!custom.children.length){const empty=document.createElement('p');empty.className='menu-empty';empty.textContent='Ingen rekorder fra egne verdener endnu.';custom.append(empty);}
+
+}
+let achievementBusy=false;
+function renderAchievements(){
+ const rows=M.achievementRows(profile,campaigns,library.length),state=M.achievementState(profile);
+ const earned=rows.filter(a=>a.earned).length,pending=rows.filter(a=>a.earned&&!a.claimed).length;
+ $('achievementCount').textContent=earned+' / '+rows.length;
+ $('achievementPending').textContent=String(pending);
+ $('achievementBonusXP').textContent=String(state.bonusXP);
+ $('achievementProgress').max=rows.length;$('achievementProgress').value=earned;
+ const select=$('achievementTitle');select.replaceChildren();
+ const empty=document.createElement('option');empty.value='';empty.textContent='Ingen titel';select.append(empty);
+ for(const a of rows.filter(a=>a.earned)){const opt=document.createElement('option');opt.value=a.id;opt.textContent=a.title;select.append(opt);}
+ select.value=state.title;select.disabled=achievementBusy;
+ const filter=$('achievementFilter').value;
+ const grid=$('achievementGrid');grid.replaceChildren();
+ for(const a of rows.filter(a=>filter==='all'||filter==='locked'&&!a.earned||filter==='earned'&&a.earned||filter==='claim'&&a.earned&&!a.claimed)){
+   const card=document.createElement('article');card.className='achievement-card'+(a.earned?' earned':'');
+   const head=document.createElement('div');head.className='achievement-head';
+   const icon=document.createElement('span');icon.className='achievement-icon';icon.textContent=a.icon;icon.setAttribute('aria-hidden','true');
+   const info=document.createElement('div');const title=document.createElement('h4');title.textContent=a.name;const desc=document.createElement('p');desc.textContent=a.description;info.append(title,desc);head.append(icon,info);
+   const progress=document.createElement('progress');progress.max=a.target;progress.value=a.progress;progress.setAttribute('aria-label',a.name+' fremskridt');
+   const meta=document.createElement('p');meta.className='achievement-meta';meta.textContent=a.progress+' / '+a.target+' · '+a.xp+' XP · Titel: '+a.title;
+   const claim=document.createElement('button');claim.type='button';claim.disabled=achievementBusy||!a.earned||a.claimed;claim.textContent=a.claimed?'✓ Modtaget':a.earned?'Hent '+a.xp+' XP':'Låst';
+   claim.onclick=async()=>{if(achievementBusy)return;achievementBusy=true;const result=M.claimAchievement(profile,a.id,campaigns,library.length);if(!result.ok){achievementBusy=false;renderAchievements();return;}profile=result.profile;renderMenuProfile();renderAchievements();const ok=await saveProfile();achievementBusy=false;renderAchievements();$('achievementStatus').textContent=ok?'Belønning modtaget: +'+result.xp+' XP'+(result.levelUp?' · Nyt niveau!':'')+achievementMessage(result.newly):'Belønningen er registreret i denne session, men kunne ikke gemmes permanent. Prøv at gemme profilen igen.';};
+   card.append(head,progress,meta,claim);grid.append(card);
+ }
+ if(!grid.children.length){const p=document.createElement('p');p.className='menu-empty';p.textContent='Ingen præstationer i denne kategori.';grid.append(p);}
+}
+function renderMenuCharacter(){const c=M.character(world);$('menuCharacterName').textContent=c.name;$('menuCharacterDetails').textContent=c.outfit+' dragt · '+c.hair+' hår · '+c.size+' størrelse · '+world.name;}
+// v1.8.5 world library. Metadata lives beside the world, not in the portable schema.
+const previewCache=new WeakMap(),validatedWorldCache=new WeakMap();
+function validatedLibraryWorld(raw){if(!validatedWorldCache.has(raw))validatedWorldCache.set(raw,validate(raw));return validatedWorldCache.get(raw);}
+function libraryPreview(raw,w){
+ if(previewCache.has(raw))return previewCache.get(raw);
+ const c=document.createElement('canvas');c.width=c.height=64;c.setAttribute('aria-hidden','true');
+ const ctx=c.getContext('2d');if(!ctx)return null;
+ const img=ctx.createImageData(64,64);
+ for(let z=0;z<64;z++)for(let x=0;x<64;x++){
+  const wx=T.MIN+(x+.5)*T.SIZE/64,wz=T.MIN+(z+.5)*T.SIZE/64,y=T.heightAt(w,wx,wz),rgb=y<WATER?[.20,.57,.76]:T.colorAt(w,wx,wz),k=(z*64+x)*4;
+  for(let i=0;i<3;i++)img.data[k+i]=Math.round(rgb[i]*255);img.data[k+3]=255;
+ }
+ ctx.putImageData(img,0,0);
+ const point=(x,z)=>[(x-T.MIN)*64/T.SIZE,(z-T.MIN)*64/T.SIZE];
+ for(const o of w.placed){const [x,z]=point(o.x,o.z);ctx.fillStyle=o.obj==='goal'?'#ff6868':['house','ruin','stall','block'].includes(o.obj)?'#f2d29a':['tree','pine','bush'].includes(o.obj)?'#284d35':'#dce4ef';ctx.fillRect(x-1,z-1,2,2);}
+ const [x,z]=point(w.spawn.x,w.spawn.z);ctx.strokeStyle='#25324d';ctx.fillStyle='#ffdc73';ctx.beginPath();ctx.arc(x,z,2.4,0,Math.PI*2);ctx.fill();ctx.stroke();
+ previewCache.set(raw,c);return c;
+}
+function exportLibraryWorld(w){
+ const blob=new Blob([JSON.stringify(w,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=(M.cleanWorldName(w.name).replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'worldforge')+'.json';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);status('Verden eksporteret.');
+}
+async function commitLibrary(next,changes={},after=()=>{},message='Bibliotek opdateret.'){
+ if(saving){status('En verden er ved at blive gemt.');return false;}
+ saving=true;const ok=await storage.write({'wf-library':next,...changes});saving=false;
+ if(ok){library=next;after();const unlocked=refreshAchievements();if(unlocked.changed)void saveProfile();renderLibrary();renderMenuProfile();status(message+achievementMessage(unlocked.newly));}
+ else status('Ændringen kunne ikke gemmes. Biblioteket er uændret.');
+ return ok;
+}
+function libraryEntry(id){return library.find(it=>it?.id===id);}
+function libraryOpen(id,play){
+ if(!allowReplace())return;const it=libraryEntry(id);if(!it)return;
+ try{replace(validate(it.world),'Verden indlæst');currentId=id;if(play){playWorldId=id;setMode('play');}else saveLabel('Gemt i bibliotek');}catch(e){status('Verden kunne ikke åbnes: '+e.message);}
+}
+function libraryFavorite(id){
+ const it=libraryEntry(id);if(!it)return;
+ void commitLibrary(M.editLibraryEntry(library,id,{favorite:it.favorite!==true}),{},()=>{},it.favorite?'Fjernet fra favoritter.':'Tilføjet til favoritter.');
+}
+function libraryDuplicate(id){
+ if(saving)return;if(library.length>=30){status('Biblioteket er fuldt. Eksportér eller slet en verden først.');return;}
+ const it=libraryEntry(id);if(!it)return;
+ try{validate(it.world);const next=M.duplicateWorldEntry(library,id,globalThis.crypto?.randomUUID?.()||'w'+Date.now(),Date.now());if(!next)throw Error('Kunne ikke oprette en unik kopi.');void commitLibrary(next,{},()=>{},'Kopi gemt i Mine verdener.');}catch(e){status(e.message);}
+}
+function libraryRename(id){
+ const it=libraryEntry(id);if(!it||saving)return;
+ if(currentId===id&&(dirty||mode==='play')){status('Afslut eller gem den aktive verden, før du omdøber den.');return;}
+ const raw=prompt('Nyt navn på verdenen',it.world.name);if(raw===null)return;
+ const name=M.cleanWorldName(raw);if(name===it.world.name)return;
+ const w={...it.world,name},changes={};
+ if(storage.get('wf-current-id','')===id){const saved=storage.get('worldforge-v1-current',null);if(saved)changes['worldforge-v1-current']={...saved,name};}
+ const draft=storage.get('wf-recovery',null);if(draft?.id===id&&draft.world?.name===it.world.name)changes['wf-recovery']={...draft,world:{...draft.world,name}};
+ void commitLibrary(M.editLibraryEntry(library,id,{world:w,updated:Date.now()}),changes,()=>{if(currentId===id&&world.name===it.world.name){world.name=name;sync();if(dirty)scheduleRecovery();}},'Verden omdøbt.');
+}
+function libraryDelete(id){
+ const it=libraryEntry(id);if(!it||saving)return;
+ if(currentId===id&&(dirty||mode==='play')){status('Afslut eller gem den aktive verden, før du sletter den fra biblioteket.');return;}
+ if(!confirm('Slet '+it.world.name+' fra biblioteket? Eksportér den først, hvis du vil beholde en kopi.'))return;
+ const changes={};if(storage.get('wf-current-id','')===id){changes['wf-current-id']='';changes['worldforge-v1-current']=null;}
+ const draft=storage.get('wf-recovery',null);if(draft?.id===id)changes['wf-recovery']={...draft,id:''};
+ void commitLibrary(library.filter(v=>v?.id!==id),changes,()=>{if(currentId===id){currentId='';markDirty();scheduleRecovery();}},'Verden slettet fra biblioteket.');
+}
+function renderLibrary(){
+ const l=$('library');l.replaceChildren();$('recoverDraft').hidden=!storage.get('wf-recovery',null);
+ const rows=M.libraryRows(library,profile,{query:$('librarySearch').value,filter:$('libraryFilter').value,sort:$('librarySort').value});
+ $('libraryCount').textContent=rows.length+' vist · '+library.length+' / 30 gemte · '+library.filter(it=>it?.favorite===true).length+' favoritter';
+ if(!rows.length){const p=document.createElement('p');p.className='menu-empty';p.textContent=library.length?'Ingen verdener matcher søgningen.':'Gem din første verden fra editoren, så vises den her.';l.append(p);}
+ for(const r of rows){try{
+  const w=validatedLibraryWorld(r.item.world),sub=r.mission+' · '+w.placed.length+' objekter'+(r.record?' · Rekord '+r.record+' sek.':'')+(r.updated?' · '+new Date(r.updated).toLocaleDateString('da-DK'):'');
+  const a=card(l,r.name,sub,'◇',[['Spil',()=>libraryOpen(r.id,true)],['Redigér',()=>libraryOpen(r.id,false)],[r.favorite?'★ Favorit':'☆ Favorit',()=>libraryFavorite(r.id)]]);
+  const art=a.querySelector('.worldart'),preview=libraryPreview(r.item.world,w);if(preview){art.replaceChildren(preview);art.classList.add('library-map');}
+  const fav=a.querySelector('.cardactions button:last-child');fav.setAttribute('aria-pressed',String(r.favorite));if(r.favorite)a.classList.add('favorite-world');
+  const details=document.createElement('details');details.className='library-details';const summary=document.createElement('summary');summary.textContent='Administrér verden';const actions=document.createElement('div');actions.className='cardactions';
+  actions.append(button('Omdøb',()=>libraryRename(r.id)),button('Duplikér',()=>libraryDuplicate(r.id)),button('Eksportér JSON',()=>exportLibraryWorld(w)),button('Slet',()=>libraryDelete(r.id)));
+  details.append(summary,actions);a.append(details);
+ }catch(e){const p=document.createElement('p');p.className='menu-empty';p.textContent=r.name+' kunne ikke åbnes. Eksportér den originale JSON fra din backup, hvis du har en.';l.append(p);}}
+}
+function renderCampaignBrowser(){
+ const a=$('campaign');a.replaceChildren();
+ const rows=M.campaignRows(campaigns,profile,{query:$('campaignSearch').value,difficulty:$('campaignDifficulty').value,filter:$('campaignFilter').value,sort:$('campaignSort').value});
+ $('campaignCount').textContent=rows.length+' / '+campaigns.length+' eventyr vist';
+ for(const r of rows){const [id,title,sub,icon,meta]=r.entry;card(a,title,sub+(r.record?' · Rekord '+r.record+' sek.':' · Ikke gennemført'),icon,[['Spil',()=>launchCampaign(id)],['Redigér',()=>launchCampaign(id,true)]],meta||M.META[id]);}
+ if(!rows.length){const p=document.createElement('p');p.className='menu-empty';p.textContent='Ingen eventyr matcher dine filtre.';a.append(p);}
+}
+function renderMenuHome(){
+ renderCampaignBrowser();
+ const featured=M.featured(campaigns,profile),target=$('featuredCard');target.replaceChildren();if(featured){const [id,title,sub,icon,meta]=featured;card(target,title,sub,icon,[['Spil eventyr',()=>launchCampaign(id)],['Åbn i builder',()=>launchCampaign(id,true)]],meta||M.META[id]);$('featuredPlay').textContent='▶ '+title;$('featuredPlay').onclick=()=>launchCampaign(id);}
+ $('currentWorldLabel').textContent=world.name+(dirty?' · Ikke gemte ændringer':' · Aktiv verden');
+ $('continueAdventure').hidden=mode!=='play'||won;$('menuReturnGame').textContent=mode==='play'&&!won?'▶ Fortsæt eventyr':'✦ Åbn editor';
+}
+function renderBetaDiagnostics(){
+ const s=R.betaPerformance(betaSamples,coarseDevice,menuPreferences.fps),renderer=engine?'Three.js 3D':flat?'2D-reserve':'WebGL-reserve',info=engine?.getDiagnostics?.()||{},model=info.character||{};
+ const display=(v,suffix='')=>v===null||v===undefined?'Ikke målt':String(v)+suffix;
+ const lines=['WorldForge 2.0 Visual Remake','Renderer: '+renderer,'Lysprofil: '+(info.visual||'Reservegrafik'),'Karakter: '+(model.status||'Reserve')+(model.quality?' / '+model.quality:''),'Animation: '+(model.animation||'Reserve'),'Våben: '+(model.weapons?JSON.stringify(model.weapons):'Reserve / ikke indlæst'),'Kamera: '+(flat?'2D':mode==='play'?'Tredjeperson · Stabil styring R3':'Editor'),'FPS (seneste aktive frames): '+display(s.fps),'P95 billedinterval: '+display(s.p95,' ms'),'CPU-tid pr. tegnet frame: '+display(s.cpu,' ms'),'Målinger: '+s.count,'FPS-mål: '+s.target,'Ydeevnetest: '+({pending:'Ikke nok målinger',pass:'Mål nået i seneste måling',review:'Kræver kontrol'}[s.status]),'Grafik: '+menuPreferences.graphics+' / '+Math.round(renderScale*100)+' %','FPS-grænse: '+(menuPreferences.fps||'Ingen'),'Canvas: '+canvas.width+' × '+canvas.height+' ('+(canvas.width*canvas.height).toLocaleString('da-DK')+' pixels)','Genbrugte kuglegrundformer: '+sphereTemplates.size,'Dynamiske objekter tegnet: '+(flat?'Ikke målt':dynamicDrawn),'Skjulte/indsamlede objekter sprunget over: '+(flat?'Ikke målt':dynamicSkipped),'Draw calls: '+display(info.calls),'Trekanter: '+display(info.triangles),'Lagring: '+storage.backend,'Netværk: '+(navigator.onLine===false?'Offline':'Online (browserstatus)'),'Renderstatus: '+(betaError||'Ingen registreret renderfejl')];
+ $('betaReport').value=lines.join('\n');$('betaFPS').textContent=display(s.fps);$('betaFrameTime').textContent=display(s.p95,' ms');$('betaRenderer').textContent=renderer;$('betaGate').textContent=s.status==='pending'?'Spil lidt længere for at måle målet.':s.status==='pass'?'FPS-mål '+s.target+' nået i seneste måling.':'FPS-mål '+s.target+' kræver yderligere kontrol.';
+}
+const settingsFields={menuVisual:'visual',menuGraphics:'graphics',menuEnvironment:'environment',menuFPS:'fps',menuShadows:'shadows',menuCamera:'camera',menuInvertY:'invertY',menuDeadZone:'deadZone',menuTouchHand:'touchHand',menuTouchSize:'touchSize',menuControls:'controls',menuKeyboard:'keyboard',menuReducedMotion:'reducedMotion',menuContrast:'contrast',menuLargeText:'largeText',menuShowFPS:'showFPS',menuSound:'sound',menuVolume:'volume'};
+const numberSettings=new Set(['fps','camera','deadZone','volume']);
+function applyMenuPreferences(v,save=false){
+ const previous=menuPreferences;menuPreferences=M.accessPreferences(v);
+ const graphicsChanged=previous.graphics!==menuPreferences.graphics||!save;
+ if(graphicsChanged||previous.fps!==menuPreferences.fps||previous.environment!==menuPreferences.environment||previous.shadows!==menuPreferences.shadows||previous.visual!==menuPreferences.visual){nextDrawAt=0;lastSampleAt=null;betaSamples=[];}
+ const envChanged=previous.environment!==menuPreferences.environment||!save;
+ graphicsMode=menuPreferences.graphics;if(graphicsChanged){renderScale=graphicsMode==='performance'?.65:1;avgFrame=16.7;lastAdapt=performance.now();}
+ $('graphicsMode').value=menuPreferences.graphics;$('environmentQuality').value=menuPreferences.environment;
+ for(const [id,key] of Object.entries(settingsFields)){const el=$(id);if(el.type==='checkbox')el.checked=menuPreferences[key];else el.value=String(menuPreferences[key]);}
+ $('menuCameraValue').textContent=menuPreferences.camera+' %';$('menuDeadZoneValue').textContent=menuPreferences.deadZone+' %';$('menuVolumeValue').textContent=menuPreferences.volume+' %';
+ app.classList.toggle('wf-left-handed',menuPreferences.touchHand==='left');
+ app.classList.toggle('wf-touch-small',menuPreferences.touchSize==='small');app.classList.toggle('wf-touch-large',menuPreferences.touchSize==='large');
+ app.classList.toggle('wf-touch-always',menuPreferences.controls==='always');app.classList.toggle('wf-high-contrast',menuPreferences.contrast);app.classList.toggle('wf-large-text',menuPreferences.largeText);
+ $('gameFPS').hidden=!menuPreferences.showFPS;
+ const az=menuPreferences.keyboard==='azerty',swap=az?'R':'Q',movement=az?'ZQSD':'WASD';
+ $('weaponSwap').setAttribute('aria-label','Skift våben ('+swap+')');
+ $('menuKeyHelp').textContent=movement+' / piletaster · Mellemrum: hop · F: angreb · E: tal · I: rygsæk · J: missioner · H: drik · '+swap+': våben · Esc: indstillinger';
+ if(mode==='play')$('help').textContent='Joystick/'+movement+' · E: tal · I: rygsæk · H: drik · J: missioner · F: angreb · '+swap+': våben';
+ if(previous.keyboard!==menuPreferences.keyboard||previous.touchHand!==menuPreferences.touchHand||previous.touchSize!==menuPreferences.touchSize)clearInput();
+ applyMotion();if(engine){engine.setVisualStyle(menuPreferences.visual);engine.setEnvironmentQuality(menuPreferences.environment);engine.setShadows(M.effectiveShadows(menuPreferences,new URLSearchParams(location.search).get('quality')==='low'));if(world&&(graphicsChanged||envChanged))rebuild();}
+ if(menuPreferences.sound){if(save)armAudio();}else if(audioContext?.state==='running')void audioContext.suspend().catch(()=>{});
+ if(save){const request=++settingsWrite;$('menuSettingsStatus').textContent='Gemmer indstillinger…';storage.write({'wf-menu-settings':menuPreferences}).then(ok=>{if(request===settingsWrite)$('menuSettingsStatus').textContent=ok?'Indstillinger gemt lokalt.':'Indstillinger kunne ikke gemmes permanent.';});}
+}
+function openHub(value='home'){
+ closeLogic();closeInventory();closeQuestLog();closeDialogue();finishStroke();flushRecovery(true);setDrawer(null);app.classList.remove('creating');resetCanvasInput();clearInput();app.classList.remove('playing');closeMobileMenu();app.classList.add('menu-open');$('hubPanel').hidden=false;$('workspace').hidden=true;$('hub').classList.add('active');
+ const unlocks=refreshAchievements();if(unlocks.changed)void saveProfile();
+ renderMenuProfile();renderMenuCharacter();renderMenuHome();selectMenu(value);$('menuStatus').textContent=unlocks.newly.length?'Nye præstationer: '+unlocks.newly.map(a=>a.name).join(', '):'';
+}
+for(const id of M.VIEWS)$('nav-'+id).onclick=()=>selectMenu(id);
+for(const [id,page] of [['allAdventures','adventures'],['homeCreate','create'],['homeLibrary','library'],['homeCharacter','character'],['homeProfile','profile'],['createTemplate','adventures']])$(id).onclick=()=>selectMenu(page);
+$('continueAdventure').onclick=()=>{if(mode!=='play'||won||$('hubPanel').hidden)return;closeHub();app.classList.add('playing');app.classList.remove('creating');clearInput();last=performance.now();sync();canvas.focus({preventScroll:true});};
+$('menuNew').onclick=$('libraryNew').onclick=()=> $('newworld').onclick();
+$('menuImport').onclick=$('libraryImport').onclick=()=> $('import').onclick();
+$('librarySearch').oninput=renderLibrary;
+for(const id of ['libraryFilter','librarySort'])$(id).onchange=renderLibrary;
+$('libraryReset').onclick=()=>{$('librarySearch').value='';$('libraryFilter').value='all';$('librarySort').value='recent';renderLibrary();};
+$('campaignSearch').oninput=renderCampaignBrowser;
+for(const id of ['campaignFilter','campaignDifficulty','campaignSort'])$(id).onchange=renderCampaignBrowser;
+$('campaignReset').onclick=()=>{$('campaignSearch').value='';$('campaignFilter').value=$('campaignDifficulty').value='all';$('campaignSort').value='order';renderCampaignBrowser();};
+$('characterEdit').onclick=()=>{setMode('build');setDrawer('world');};
+$('openAchievements').onclick=()=>selectMenu('achievements');
+$('achievementFilter').onchange=renderAchievements;
+$('achievementTitle').onchange=async e=>{if(achievementBusy)return;const result=M.selectAchievementTitle(profile,e.target.value);if(!result.ok)return;achievementBusy=true;profile=result.profile;renderMenuProfile();renderAchievements();const ok=await saveProfile();achievementBusy=false;renderAchievements();$('achievementStatus').textContent=ok?'Titel gemt.':'Titlen kunne ikke gemmes permanent.';};
+$('menuProfileForm').onsubmit=async e=>{e.preventDefault();profile.name=M.profileName($('menuProfileName').value);renderMenuProfile();$('menuProfileStatus').textContent='Gemmer…';const ok=await saveProfile();$('menuProfileStatus').textContent=ok?'Spillernavn gemt.':'Navnet kunne ikke gemmes permanent.';};
+for(const [id,key] of Object.entries(settingsFields))$(id).onchange=e=>{const el=e.target;applyMenuPreferences({...menuPreferences,[key]:el.type==='checkbox'?el.checked:numberSettings.has(key)?Number(el.value):el.value},true);};
+for(const [id,out] of [['menuCamera','menuCameraValue'],['menuDeadZone','menuDeadZoneValue'],['menuVolume','menuVolumeValue']])$(id).oninput=e=>$(out).textContent=e.target.value+' %';
+$('menuResetSettings').onclick=()=>applyMenuPreferences(M.accessPreferences(),true);
+$('menuSoundTest').onclick=async()=>{if(!menuPreferences.sound||!menuPreferences.volume){$('menuSettingsStatus').textContent='Aktivér lydeffekter og skru op for lydstyrken først.';return;}armAudio();if(audioContext?.state==='suspended')try{await audioContext.resume();}catch{}if(audioContext?.state==='running'){playSfx('test',true);$('menuSettingsStatus').textContent='Afspiller testlyd.';}else $('menuSettingsStatus').textContent='Lyd er ikke tilgængelig i denne browser.';};
+$('menuReturnGame').onclick=()=>{if(mode==='play'&&!won)$('continueAdventure').click();else setMode('build');};
+$('mobileSettings').onclick=()=>openHub('settings');
+$('betaRefresh').onclick=renderBetaDiagnostics;
+$('betaReset').onclick=()=>{betaSamples=[];lastSampleAt=null;renderBetaDiagnostics();$('betaStatus').textContent='Målingerne er nulstillet. Spil igen for at indsamle nye data.';};
+$('betaCopy').onclick=async()=>{renderBetaDiagnostics();try{if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');await navigator.clipboard.writeText($('betaReport').value);$('betaStatus').textContent='Testrapport kopieret.';}catch{$('betaReport').focus();$('betaReport').select();$('betaStatus').textContent='Markér og kopiér rapporten manuelt.';}};
+$('menuFullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(app.requestFullscreen)await app.requestFullscreen();else status('Brug Tilføj til hjemmeskærm i Safari for fuld skærm.');}catch{status('Fuld skærm kunne ikke aktiveres.');}};
+function closeMobileMenu(){const wasOpen=noticePause;clearInput();noticePause=false;$('mobilePanel').hidden=true;$('mobileMenu').setAttribute('aria-expanded','false');if(wasOpen){syncQuestHUD();syncInventoryHUD();}}
+$('mobileMenu').onclick=()=>{if(!$('mobilePanel').hidden){closeMobileMenu();return;}resetCanvasInput();clearInput();noticePause=true;$('talkButton').hidden=true;syncQuestHUD();syncInventoryHUD();$('mobilePanel').hidden=false;$('mobileMenu').setAttribute('aria-expanded','true');$('mobileRoom').hidden=$('room').hidden;$('mobileRoom').textContent=$('room').textContent;};
+$('mobileContinue').onclick=closeMobileMenu;$('mobileRestart').onclick=()=> $('restart').click();$('mobileBuild').onclick=()=> $('build').click();$('mobileHub').onclick=()=> $('hub').click();$('mobileRoom').onclick=()=>{$('room').click();closeMobileMenu();};
+$('mobileMission').onclick=()=>{let on=document.querySelector('.hud').classList.toggle('mission-open');$('mobileMission').setAttribute('aria-expanded',String(on));};
+document.addEventListener('visibilitychange',()=>{clearInput();if(document.hidden){resetCanvasInput();flushRecovery(true);}last=performance.now();fpsStart=0;fpsCount=0;nextDrawAt=0;lastSampleAt=null;});window.addEventListener('pagehide',()=>{finishStroke();flushRecovery(true);clearInput();});window.addEventListener('pageshow',()=>{clearInput();last=performance.now();nextDrawAt=0;lastSampleAt=null;fpsStart=0;fpsCount=0;});
+$('recoverDraft').onclick=()=>{if(!allowReplace())return;const record=storage.get('wf-recovery',null);if(!record?.world)return;try{replace(record.world,'Kladde gendannet');currentId=record.id||'';markDirty();saveLabel('Kladde gendannet');scheduleRecovery();}catch(err){status('Kladde kunne ikke åbnes: '+err.message);}};$('hub').onclick=()=>openHub('home');$('resume').onclick=()=>setMode('build');$('restart').onclick=()=>setMode('play');$('channel').onchange=e=>channel=+e.target.value;
+// A small interface for the optional community client; no online services needed offline.
+window.WorldForge={getWorld:()=>clone(world),loadWorld:(w,id)=>{if(!allowReplace())return false;replace(validate(w),'Onlineverden indlæst');playWorldId=id||'';setMode('play');return true;},getPosition:()=>mode==='play'&&$('hubPanel').hidden?{x:player.x,y:player.y,z:player.z}:null,setPeers:p=>remotePlayers=Array.isArray(p)?p:[],card, status,openHub};
+let activeDrawer=null;
+function isCompactEditor(){return window.matchMedia?window.matchMedia('(max-width: 1050px), (pointer:coarse)').matches:false;}
+function setDrawer(name){
+ activeDrawer=name;app.classList.toggle('drawer-library',name==='library');app.classList.toggle('drawer-inspector',name==='inspector');app.classList.toggle('drawer-world',name==='world');
+ for(const [id,key] of [['openLibrary','library'],['openInspector','inspector'],['openWorld','world']]){$(id).classList.toggle('active',name===key);$(id).setAttribute('aria-expanded',String(name===key));}
+}
+function toggleDrawer(name){if(!isCompactEditor()&&name!=='world'){if(activeDrawer==='world')setDrawer(null);const closed=app.classList.toggle(name+'-collapsed');const btn=$(name==='library'?'openLibrary':'openInspector');btn.setAttribute('aria-expanded',String(!closed));btn.classList.toggle('active',!closed);return;}setDrawer(activeDrawer===name?null:name);}
+$('openLibrary').onclick=()=>toggleDrawer('library');$('openInspector').onclick=()=>toggleDrawer('inspector');$('openWorld').onclick=()=>toggleDrawer('world');
+for(const [id,name] of [['closeLibrary','library'],['closeInspector','inspector'],['closeWorld','world']])$(id).onclick=()=>{if(!isCompactEditor()&&name!=='world'){app.classList.add(name+'-collapsed');const btn=$(name==='library'?'openLibrary':'openInspector');btn.setAttribute('aria-expanded','false');btn.classList.remove('active');}else setDrawer(null);};
+$('assetSearch').oninput=renderTools;
+$('quickUndo').onclick=()=> $('undo').onclick();$('quickRedo').onclick=()=> $('redo').onclick();
+$('graphicsMode').onchange=ev=>applyMenuPreferences({...menuPreferences,graphics:ev.target.value},true);$('environmentQuality').onchange=ev=>applyMenuPreferences({...menuPreferences,environment:ev.target.value},true);$('drawerFullscreen').onclick=()=>{setDrawer(null);$('fullscreen').onclick();};$('drawerExport').onclick=()=> $('export').onclick();$('drawerImport').onclick=()=> $('import').onclick();$('quickSave').onclick=()=> $('save').onclick();$('quickPlay').onclick=()=> $('play').onclick();$('worldCheck').onclick=showWorldChecks;
+$('quickSelect').onclick=()=>{$('selectObject').onclick();if(isCompactEditor())setDrawer(null);};
+$('quickMove').onclick=()=>{$('moveObject').onclick();if(isCompactEditor())setDrawer(null);};
+$('quickRotate').onclick=()=>setTransform('rotation',O.angle(((draft||selection())?.rotation??placementRot)+15));
+$('quickScaleDown').onclick=()=>setTransform('scale',clamp(((draft||selection())?.scale??placementScale)-.1,.25,3));
+$('quickScaleUp').onclick=()=>setTransform('scale',clamp(((draft||selection())?.scale??placementScale)+.1,.25,3));
+$('quickDelete').onclick=deleteSelected;
+$('quickCopy').onclick=()=>{$('copyObject').onclick();if(isCompactEditor())setDrawer(null);};
+
+applyMenuPreferences(menuPreferences);world=load();currentId=recoveryLoaded?recoveredId:storage.get('wf-current-id','');dirty=recoveryLoaded;renderTools();setMode('build');openHub();saveLabel(recoveryLoaded?'Kladde gendannet':'Lokal lagring klar');requestAnimationFrame(frame);window.WFReady=true;$('bootWarning').hidden=true;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderStopped=true;betaError='context-lost';clearInput();try{finishStroke();}catch{}flushRecovery();$('bootWarning').hidden=false;$('bootError').textContent='3D-grafikken mistede forbindelsen. Genindlæs siden med ?2d i adressen for reservetilstand.';});
+})();
