@@ -3,7 +3,8 @@
 - Continuous speed-based Idle/Walk/Run blend with shared normalized gait phase and normalized, interruptible layer weights. Rest channels filled from the actual rig so sparse clips do not retain unrelated poses.
 - Separate upper and lower body layers; grounded attack uses the upper layer while legs continue locomotion. Jump/fall, land and build reuse original authored clips and have faster visual transitions. Bounded chest lean follows speed and turning.
 - Standalone `animation-studio.html` for orbit, zoom, playback rate, speed, direction and animation selection. Existing mobile/desktop GLBs, gameplay tuning, save schema and fallback character retained.
-- No separate sprint control, new authored animation files, full terrain foot IK or skin-weight repair in this iteration. Visual and performance validation on actual devices remains pending.
+- Runtime-enhanced idle, walk, run, jump, landing, attack and build clips; a separately keyed Fall sequence and derived Sprint clip in the studio. Original GLBs preserved; ?originalClips provides a comparison with the source clips.
+- Sprint is a visual preview only (no new movement control). True terrain foot IK, weapon-specific clips and skin-weight repair remain deferred. Visual and performance validation on actual devices remains pending.
 
 # WorldForge 1.9.3 — Visual Polish
 
