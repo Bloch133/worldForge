@@ -23,16 +23,23 @@ export function createWorldAssets(THREE,scene,onChange=()=>{}){
   if(!Object.hasOwn(ASSETS,kind)||templates.has(kind)||pending.has(kind)||failed.has(kind))return;
   const job=(async()=>{
    const entries=await manifest(),entry=entries?.models?.[kind];
-   if(!entry||entry.status!=='ready'||entry.file!==kind+'.glb')return;
+   if(!entry||!['generated','ready'].includes(entry.status)||entry.file!==kind+'.glb')return;
+   const names=[entry.file,entry.downloadFilename].filter((v,i,a)=>typeof v==='string'&&/^[A-Za-z0-9_.-]+\.glb$/i.test(v)&&a.indexOf(v)===i);
+   let source=null;
+   for(const name of names){const url=new URL('./assets/world/'+name,import.meta.url);try{const r=await fetch(url,{method:'HEAD',cache:'no-store'});if(r.ok){source=url.href;break;}}catch{}}
+   if(!source){failed.add(kind);return;}
    loaderPromise??=import(LOADER).then(m=>new m.GLTFLoader());
    const loader=await loaderPromise;
-   const gltf=await loader.loadAsync(new URL('./assets/world/'+entry.file,import.meta.url).href);
-   const model=gltf.scene;model.updateMatrixWorld(true);
+   const gltf=await loader.loadAsync(source);
+   const model=gltf.scene;
+   // Align the long axis of the generated fence and portal with the editor.
+   if(kind==='fence'||kind==='portal')model.rotation.y+=Math.PI/2;
+   model.updateMatrixWorld(true);
    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
    if(![size.x,size.y,size.z,center.x,center.y,center.z,bounds.min.y].every(Number.isFinite)||Math.min(size.x,size.y,size.z)<.00001)throw Error('Invalid asset bounds');
-   const [w,h,d]=ASSETS[kind],factor=Math.min(w/size.x,h/size.y,d/size.z);
-   // Preserve proportions and ground pivot, with per-asset axis correction if required.
-   const fit=new THREE.Matrix4().makeScale(factor,factor,factor).multiply(new THREE.Matrix4().makeTranslation(-center.x,-bounds.min.y,-center.z));
+   const [w,h,d]=ASSETS[kind],horizontal=Math.min(w/size.x,d/size.z),vertical=h/size.y;
+   // Preserve horizontal shape and ground pivot, while matching legacy object height.
+   const fit=new THREE.Matrix4().makeScale(horizontal,vertical,horizontal).multiply(new THREE.Matrix4().makeTranslation(-center.x,-bounds.min.y,-center.z));
    const parts=[];let triangles=0;
    model.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.geometry||!o.material)return;
     const count=(o.geometry.index?.count||o.geometry.attributes.position?.count||0)/3;
@@ -40,7 +47,7 @@ export function createWorldAssets(THREE,scene,onChange=()=>{}){
     parts.push({geometry:o.geometry,material:o.material,matrix:fit.clone().multiply(o.matrixWorld)});
    });
    if(!parts.length||triangles>250000)throw Error('Asset mesh is empty or exceeds safety limit');
-   templates.set(kind,{parts,triangles,extent:[size.x*factor,size.y*factor,size.z*factor]});notify();
+   templates.set(kind,{parts,triangles,extent:[size.x*horizontal,size.y*vertical,size.z*horizontal]});notify();
   })().catch(err=>{failed.add(kind);console.warn('WorldForge asset fallback:',kind,err);}).finally(()=>pending.delete(kind));
   pending.set(kind,job);
  }

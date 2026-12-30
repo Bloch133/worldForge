@@ -3,78 +3,123 @@
   "models": {
     "tree": {
       "file": "tree.glb",
-      "status": "pending",
-      "taskId": "f10d265b-417f-4c2b-b66b-29fcc8142261"
+      "status": "generated",
+      "taskId": "f10d265b-417f-4c2b-b66b-29fcc8142261",
+      "downloadFilename": "WorldForge_v2_1___tree.glb",
+      "triangleCount": 6834,
+      "hasMaterials": true
     },
     "pine": {
       "file": "pine.glb",
-      "status": "pending",
-      "taskId": "105e1d45-0f45-44bf-9879-bf0cd3594a02"
+      "status": "generated",
+      "taskId": "105e1d45-0f45-44bf-9879-bf0cd3594a02",
+      "downloadFilename": "WorldForge_v2_1___pine.glb",
+      "triangleCount": 6832,
+      "hasMaterials": true
     },
     "rock": {
       "file": "rock.glb",
-      "status": "pending",
-      "taskId": "3e8042e0-1538-4c05-9b59-d4f19eeb3b28"
+      "status": "generated",
+      "taskId": "3e8042e0-1538-4c05-9b59-d4f19eeb3b28",
+      "downloadFilename": "WorldForge_v2_1___rock.glb",
+      "triangleCount": 2938,
+      "hasMaterials": true
     },
     "bush": {
       "file": "bush.glb",
-      "status": "pending",
-      "taskId": "f6b9483a-166c-4308-bd23-1e386a1393b1"
+      "status": "generated",
+      "taskId": "f6b9483a-166c-4308-bd23-1e386a1393b1",
+      "downloadFilename": "WorldForge_v2_1___bush.glb",
+      "triangleCount": 3480,
+      "hasMaterials": true
     },
     "flower": {
       "file": "flower.glb",
-      "status": "pending",
-      "taskId": "d3671631-eed2-4a40-9838-2fa830099bd6"
+      "status": "generated",
+      "taskId": "d3671631-eed2-4a40-9838-2fa830099bd6",
+      "downloadFilename": "WorldForge_v2_1___flower.glb",
+      "triangleCount": 2494,
+      "hasMaterials": true
     },
     "mushroom": {
       "file": "mushroom.glb",
-      "status": "pending",
-      "taskId": "034d1204-5df3-4fed-8600-ed567523be84"
+      "status": "generated",
+      "taskId": "034d1204-5df3-4fed-8600-ed567523be84",
+      "downloadFilename": "WorldForge_v2_1___mushroom.glb",
+      "triangleCount": 2470,
+      "hasMaterials": true
     },
     "house": {
       "file": "house.glb",
-      "status": "pending",
-      "taskId": "02e68208-2065-4ce9-9c46-6f9e15f993f6"
+      "status": "generated",
+      "taskId": "02e68208-2065-4ce9-9c46-6f9e15f993f6",
+      "downloadFilename": "WorldForge_v2_1___house.glb",
+      "triangleCount": 9514,
+      "hasMaterials": true
     },
     "bridge": {
       "file": "bridge.glb",
-      "status": "pending",
-      "taskId": "db9c75a3-d2bd-4a4b-9460-9ea433b2f045"
+      "status": "generated",
+      "taskId": "db9c75a3-d2bd-4a4b-9460-9ea433b2f045",
+      "downloadFilename": "WorldForge_v2_1___bridge.glb",
+      "triangleCount": 5658,
+      "hasMaterials": true
     },
     "fence": {
       "file": "fence.glb",
-      "status": "pending",
-      "taskId": "86e3cd40-d10f-4f52-b21e-9aef9f9f4c0b"
+      "status": "generated",
+      "taskId": "86e3cd40-d10f-4f52-b21e-9aef9f9f4c0b",
+      "downloadFilename": "WorldForge_v2_1___fence.glb",
+      "triangleCount": 1918,
+      "hasMaterials": true
     },
     "portal": {
       "file": "portal.glb",
-      "status": "pending",
-      "taskId": "1d8e4dd3-d8ed-4bf4-ae52-d4cd65167257"
+      "status": "generated",
+      "taskId": "1d8e4dd3-d8ed-4bf4-ae52-d4cd65167257",
+      "downloadFilename": "WorldForge_v2_1___portal.glb",
+      "triangleCount": 5920,
+      "hasMaterials": true
     },
     "torch": {
       "file": "torch.glb",
-      "status": "pending",
-      "taskId": "35a9a0ab-3f58-47b4-8606-dc79e96df6ed"
+      "status": "generated",
+      "taskId": "35a9a0ab-3f58-47b4-8606-dc79e96df6ed",
+      "downloadFilename": "WorldForge_v2_1___torch.glb",
+      "triangleCount": 3454,
+      "hasMaterials": true
     },
     "lantern": {
       "file": "lantern.glb",
-      "status": "pending",
-      "taskId": "e8a10626-11b9-45b3-9596-dac5786e77e3"
+      "status": "generated",
+      "taskId": "e8a10626-11b9-45b3-9596-dac5786e77e3",
+      "downloadFilename": "WorldForge_v2_1___lantern.glb",
+      "triangleCount": 3394,
+      "hasMaterials": true
     },
     "barrel": {
       "file": "barrel.glb",
-      "status": "pending",
-      "taskId": "887788ec-a9a9-4960-a3bd-0afed7ed5674"
+      "status": "generated",
+      "taskId": "887788ec-a9a9-4960-a3bd-0afed7ed5674",
+      "downloadFilename": "WorldForge_v2_1___barrel.glb",
+      "triangleCount": 1966,
+      "hasMaterials": true
     },
     "stall": {
       "file": "stall.glb",
-      "status": "pending",
-      "taskId": "8d6a8f3d-0987-416a-9ba9-2bf363d0e209"
+      "status": "generated",
+      "taskId": "8d6a8f3d-0987-416a-9ba9-2bf363d0e209",
+      "downloadFilename": "WorldForge_v2_1___stall.glb",
+      "triangleCount": 7164,
+      "hasMaterials": true
     },
     "crystal": {
       "file": "crystal.glb",
-      "status": "pending",
-      "taskId": "e8b97b3b-79e7-4bce-82e6-54e1682e6e08"
+      "status": "generated",
+      "taskId": "e8b97b3b-79e7-4bce-82e6-54e1682e6e08",
+      "downloadFilename": "WorldForge_v2_1___crystal.glb",
+      "triangleCount": 1962,
+      "hasMaterials": true
     }
   }
 }
