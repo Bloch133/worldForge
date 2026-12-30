@@ -1,3 +1,7 @@
+# WorldForge 1.6.0 Terrain Foundation Preview
+
+- Continuous indexed heightfield; schema 2 migration; shared terrain collision; organic brush and separate water.
+
 # WorldForge 1.5 Character Preview
 
 - Analog joystick; articulated Adventurer and Builder; locomotion, jump and landing animation; character choice and versioned saves.

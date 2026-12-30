@@ -166,3 +166,6 @@ footer{display:flex;justify-content:space-between;gap:8px;align-items:center;col
 #app.playing .touch-controls{align-items:flex-end}
 @media (orientation:landscape) and (max-height:520px){.joystick{width:112px;height:112px}}
 @media (hover:hover) and (pointer:fine){#app.playing .touch-controls{display:none!important}}
+
+/* 1.6.0 terrain foundation */
+.toolgrid button[data-tool=smooth] .symbol{color:#b4e6b1}

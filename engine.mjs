@@ -1,4 +1,4 @@
-// WorldForge 1.4: environment and dedicated terrain renderer. World state and physics stay independent.
+// WorldForge 1.6.0: continuous heightfield renderer. World state and physics stay independent.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
 import {createCharacters} from './characters.mjs';
 
@@ -59,33 +59,40 @@ export function create(canvas){
   }
   const groundKinds=['grass','dirt','sand','stone','water','snow'];
   const textures=Object.fromEntries(groundKinds.map(k=>[k,makeTexture(k)]));
-  const groundMaterials=groundKinds.map(k=>new THREE.MeshStandardMaterial({map:textures[k],roughness:k==='water'?.32:.93,metalness:0,side:THREE.FrontSide,transparent:false,depthWrite:true}));
-  const terrain=new THREE.Mesh(new THREE.BufferGeometry(),groundMaterials);
-  terrain.castShadow=false;terrain.receiveShadow=shadows;scene.add(terrain);
+  // One indexed surface, smooth shared vertex normals and a single opaque material.
+  // Subtle neutral texture detail is multiplied with blended material vertex colors.
+  const detailCanvas=document.createElement('canvas');detailCanvas.width=detailCanvas.height=128;
+  const dg=detailCanvas.getContext('2d');dg.fillStyle='#eeeeee';dg.fillRect(0,0,128,128);
+  let seed=8123;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<1100;i++){dg.globalAlpha=.12+rand()*.16;dg.fillStyle=i%2?'#ffffff':'#c7c7c7';dg.beginPath();dg.ellipse(rand()*128,rand()*128,1+rand()*2,1+rand()*3,rand()*Math.PI,0,Math.PI*2);dg.fill();}dg.globalAlpha=1;
+  const detail=new THREE.CanvasTexture(detailCanvas);detail.colorSpace=THREE.SRGBColorSpace;detail.wrapS=detail.wrapT=THREE.RepeatWrapping;
+  detail.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  const terrainMaterial=new THREE.MeshStandardMaterial({vertexColors:true,map:detail,roughness:.94,side:THREE.FrontSide});
+  const terrain=new THREE.Mesh(new THREE.BufferGeometry(),terrainMaterial);terrain.castShadow=shadows;terrain.receiveShadow=shadows;scene.add(terrain);
+  const waterGeo=new THREE.PlaneGeometry(120,120);waterGeo.rotateX(-Math.PI/2);
+  const uv=waterGeo.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*60,uv.getY(i)*60);
+  const waterMat=new THREE.MeshStandardMaterial({map:textures.water,roughness:.35,metalness:0,depthWrite:true});
+  const water=new THREE.Mesh(waterGeo,waterMat);water.position.y=-.55;water.receiveShadow=false;scene.add(water);
   let builder=false;
-  function setTerrain(tiles){
-    // 6 vertices per tile, no duplicate top faces or interleaved layers.
-    const positions=[],uvs=[],normals=[],geo=new THREE.BufferGeometry();
-    for(let m=0;m<groundKinds.length;m++){
-      const start=positions.length/3;
-      for(const {x,z,y,ground} of tiles){
-        if(ground!==groundKinds[m])continue;
-        const a=[x-.5,y,z-.5],b=[x+.5,y,z-.5],c=[x+.5,y,z+.5],d=[x-.5,y,z+.5];
-        for(const p of [a,d,c,a,c,b]){positions.push(...p);normals.push(0,1,0);uvs.push(p[0],p[2]);}
-      }
-      const count=positions.length/3-start;if(count)geo.addGroup(start,count,m);
-    }
-    geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-    geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
-    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.computeBoundingSphere();
-    terrain.geometry.dispose();terrain.geometry=geo;
+  function setTerrain(data){
+    const geo=new THREE.BufferGeometry(),linear=new Float32Array(data.colors.length);
+    for(let i=0;i<linear.length;i++)linear[i]=srgb(data.colors[i]);
+    geo.setAttribute('position',new THREE.BufferAttribute(data.positions,3));
+    geo.setAttribute('color',new THREE.BufferAttribute(linear,3));
+    geo.setAttribute('uv',new THREE.BufferAttribute(data.uvs,2));
+    geo.setIndex(new THREE.BufferAttribute(data.indices,1));
+    geo.computeVertexNormals();geo.computeBoundingSphere();terrain.geometry.dispose();terrain.geometry=geo;
   }
-  // Builder highlight is a non-shadow-casting line, not a second ground tile.
-  const cursor=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(-.47,0,-.47),new THREE.Vector3(-.47,0,.47),new THREE.Vector3(.47,0,.47),new THREE.Vector3(.47,0,-.47)
-  ]),new THREE.LineBasicMaterial({color:'#fff4a8',depthWrite:false,depthTest:true}));
-  cursor.visible=false;cursor.renderOrder=2;scene.add(cursor);
-  function setHover(hit){cursor.visible=!!hit;if(hit)cursor.position.set(hit.x,hit.y+.065,hit.z);}
+  const cursorPoints=new Float32Array(64*3),cursorGeometry=new THREE.BufferGeometry();
+  cursorGeometry.setAttribute('position',new THREE.BufferAttribute(cursorPoints,3));
+  const cursor=new THREE.LineLoop(cursorGeometry,new THREE.LineBasicMaterial({color:'#fff4a8',depthWrite:false,depthTest:true}));
+  cursor.visible=false;cursor.frustumCulled=false;cursor.renderOrder=2;scene.add(cursor);
+  function setHover(hit){
+    cursor.visible=!!hit;if(!hit)return;
+    for(let i=0;i<64;i++){const a=i*Math.PI*2/64,x=hit.x+Math.cos(a)*hit.radius,z=hit.z+Math.sin(a)*hit.radius;cursorPoints.set([x,hit.sample(x,z)+.045,z],i*3);}
+    cursorGeometry.getAttribute('position').needsUpdate=true;
+  }
+
   // Convert the prototype's sRGB color data to linear values once per vertex.
   const srgb=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);
   function fill(geom,data,normalData,dynamic){
