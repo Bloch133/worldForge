@@ -1,3 +1,7 @@
+# WorldForge 1.8.5 — World Browser & Library
+
+- Search, filter and sort official adventures and local worlds. Local library favorites, map previews, rename, duplicate, direct JSON export/import and capacity display; existing save IDs, profile records and world schema retained. Optional server world list has search and sort, without new server functionality. Previous versions and rigged character assets preserved. Device testing pending.
+
 # WorldForge 1.8.4 — Achievements & Unlockables
 
 - 12 permanent achievements, progress bars, filters, claim-once bonus XP and 12 selectable profile titles. New achievements use existing profile statistics and saved-world counts; titles require no 3D asset changes. Existing progress and character assets retained. Real browser/device testing pending.

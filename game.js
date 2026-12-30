@@ -793,7 +793,7 @@ async function saveWorld(){
  const id=currentId||globalThis.crypto?.randomUUID?.()||'w'+Date.now(),rev=revision;
  if(!library.some(v=>v.id===id)&&library.length>=30){status('Biblioteket har 30 verdener. Eksportér eller slet en verden før du gemmer en ny.');scheduleRecovery();return;}
  currentId=id;saving=true;$('save').disabled=$('quickSave').disabled=true;saveLabel('Gemmer…');
- const item={id,world:clone(world),updated:Date.now()},next=[item,...library.filter(v=>v.id!==id)];
+ const next=M.upsertWorld(library,id,clone(world),Date.now()),item=next[0];
  const ok=await storage.write({'wf-library':next,'worldforge-v1-current':item.world,'wf-current-id':id,'wf-recovery':null});
  saving=false;$('save').disabled=$('quickSave').disabled=false;
  if(ok){library=next;if(revision===rev){dirty=false;saveLabel('Gemt · '+storage.backend);}const unlocked=refreshAchievements();if(unlocked.changed)void saveProfile();status('Verden gemt i Mine verdener.'+achievementMessage(unlocked.newly));}
@@ -803,7 +803,7 @@ async function saveWorld(){
 function campaignWorld(id){if(A.ADVENTURES.some(a=>a[0]===id))return validate(A.buildAdventure(id));let w=baseWorld(id==='emerald');if(id==='emerald')return freshDemo();const t=(x,z)=>w.cells[idx(x,z)],o=(x,z,obj,ch=1)=>{Object.assign(t(x,z),{obj,channel:ch})};w.spawn={x:-8,z:0};if(id==='temple'){w.name='The Lost Temple';w.mission='switches';for(let z=-H;z<=H;z++)for(let x=-H;x<=H;x++){let q=t(x,z);q.ground=Math.abs(z)>6?'water':'sand';if(z===-3||z===3)q.ground='stone';if(x%4===0&&Math.abs(z)===2)o(x,z,'arch');}for(let x=-5;x<=5;x+=2){o(x,2,'torch');o(x,-2,'rock');}o(-5,0,'switch',1);o(-2,0,'gate',1);o(0,0,'checkpoint');o(2,1,'switch',2);o(4,0,'gate',2);o(6,-1,'spikes');o(8,0,'goal');const level=validate(w),sw=level.placed.find(o=>o.obj==='switch'&&o.channel===2),gate=level.placed.find(o=>o.obj==='gate'&&o.channel===2);if(sw&&gate)level.logic=L.normalize([{id:'temple-gate',title:'Den forsinkede port',event:'switch',source:sw.id,delay:1.5,action:'openGate',target:gate.id},{id:'temple-message',title:'Portens varsel',event:'switch',source:sw.id,action:'message',message:'Den gamle port åbner om et øjeblik…'}]);return level;}else if(id==='sky'){w.name='Skyline Sprint';w.mission='time';for(let z=-H;z<=H;z++)for(let x=-H;x<=H;x++){let q=t(x,z);q.ground=Math.abs(z)>2?'water':'grass';q.h=0;}for(let x=-6;x<=6;x+=3){o(x,0,'block');o(x,1,'flower');o(x,-1,'spring');}o(-3,1,'checkpoint');o(8,0,'goal');}else{w.name='Crystal Valley';w.mission='collect';for(let x=-8;x<=8;x++)for(let z=-7;z<=7;z++)if(Math.abs(z)>2&&Math.abs(Math.sin(x*2+z))>.86)o(x,z,'pine');for(let [x,z] of [[-5,0],[-1,-1],[2,1],[5,0],[7,2]])o(x,z,'crystal');o(-2,0,'checkpoint');o(1,2,'enemy');o(3,-1,'chest');o(8,0,'goal');const level=validate(w);level.bothWeapons=false;const chest=level.placed.find(o=>o.obj==='chest');if(chest)chest.loot=I.loot({gold:35,potion:2,shield:2,weapon:'hammer'});const early=O.clean({id:'valley-supply',obj:'loot',x:-6,z:-1.25,rotation:0,scale:1,loot:{gold:8,potion:1}});if(!O.placement(level,early,(x,z)=>T.heightAt(level,x,z),WATER))level.placed.push(early);for(const [id,type,x,z,behavior] of [['valley-hunter','hunter',-3,1.8,'patrol'],['valley-guardian','guardian',6,-1.5,'guard']]){const e=O.clean({id,obj:'enemy',x,z,rotation:0,scale:1,channel:1,enemy:{type,behavior}});if(!O.placement(level,e,(x,z)=>T.heightAt(level,x,z),WATER)&&!level.placed.some(q=>O.contains(q,x,z,.2)))level.placed.push(e);}const guide=O.clean({id:'valley-guide',obj:'npc',x:-7,z:.85,rotation:180,scale:1,channel:1,npc:{name:'Elias',look:'guide',quest:{enabled:true,kind:'main',type:'collect',title:'Dalen vågner',description:'Find to krystaller i dalen, og vend tilbage til mig. Derefter kan du fortsætte mod flaget.',count:2,xp:50,loot:{gold:20,potion:1}},greeting:'Velkommen til Crystal Valley! Er du klar til et eventyr?',choiceA:'Hvor finder jeg krystallerne?',replyA:'Følg dalen mod øst. Find alle fem krystaller, og gå til det røde flag.',choiceB:'Hvad med fjenderne?',replyB:'Skovjægeren er hurtig, men stenvogteren er langsom. Hold afstand, når du ser den orange angrebsmarkering.'}});if(!O.placement(level,guide,(x,z)=>T.heightAt(level,x,z),WATER))level.placed.push(guide);const cp=level.placed.find(o=>o.obj==='checkpoint');const ranger=O.clean({id:'valley-ranger',obj:'npc',x:-5.5,z:1.55,rotation:180,scale:1,channel:1,npc:{name:'Freya',look:'ranger',greeting:'Kan du hjælpe mig med at undersøge den gamle lejr?',quest:{enabled:true,kind:'side',type:'visit',title:'Den gamle lejr',description:'Besøg dalens checkpoint og vend tilbage til mig.',target:cp?.id||'',xp:25,loot:{gold:15,shield:1}}}});if(cp&&!O.placement(level,ranger,(x,z)=>T.heightAt(level,x,z),WATER))level.placed.push(ranger);if(level.placed.some(o=>o.id==='valley-guide')&&level.placed.some(o=>o.id==='valley-guardian'))level.logic=L.normalize([{id:'valley-guardian-awake',title:'Vogteren vågner',event:'quest',source:'valley-guide',action:'activateEnemy',target:'valley-guardian'},{id:'valley-guardian-message',title:'Vogterens varsel',event:'quest',source:'valley-guide',action:'message',message:'Stenvogteren er vågnet i den østlige del af dalen!'}]);return level;}return w;}
 const campaigns=[['emerald','The Emerald Isles','Udforsk · 5 krystaller','🌴'],['temple','The Lost Temple','Gåder · 2 kontaktkanaler','🏛'],['sky','Skyline Sprint','Tidsløb · 60 sekunder','⏱'],['valley','Crystal Valley','Eventyr · 5 krystaller · NPC-missioner','💎'],...A.ADVENTURES];
 function button(label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;return b;}
-function card(parent,title,sub,icon,actions,meta=null){let a=document.createElement('article');a.className='worldcard';let art=document.createElement('div');art.className='worldart';art.textContent=icon;if(meta){art.classList.add('adventure-art','art-'+meta.theme);const tag=document.createElement('span');tag.className='adventure-difficulty';tag.textContent=meta.difficulty;art.append(tag);}let h=document.createElement('h4');h.textContent=title;let p=document.createElement('p');p.textContent=sub;let d=document.createElement('div');d.className='cardactions';actions.forEach(([l,f])=>d.append(button(l,f)));a.append(art,h,p,d);if(meta){const desc=document.createElement('p');desc.className='adventure-story';desc.textContent=meta.story;a.append(desc);}parent.append(a);}
+function card(parent,title,sub,icon,actions,meta=null){let a=document.createElement('article');a.className='worldcard';let art=document.createElement('div');art.className='worldart';art.textContent=icon;if(meta){art.classList.add('adventure-art','art-'+meta.theme);const tag=document.createElement('span');tag.className='adventure-difficulty';tag.textContent=meta.difficulty;art.append(tag);}let h=document.createElement('h4');h.textContent=title;let p=document.createElement('p');p.textContent=sub;let d=document.createElement('div');d.className='cardactions';actions.forEach(([l,f])=>d.append(button(l,f)));a.append(art,h,p,d);if(meta){const desc=document.createElement('p');desc.className='adventure-story';desc.textContent=meta.story;a.append(desc);}parent.append(a);return a;}
 function closeHub(){app.classList.remove('menu-open');$('hubPanel').hidden=true;$('workspace').hidden=false;$('hub').classList.remove('active');}
 let menuView='home',menuPreferences=M.preferences(storage.get('wf-menu-settings',null));
 function selectMenu(value){
@@ -812,6 +812,7 @@ function selectMenu(value){
  $('menuBreadcrumb').textContent=M.LABELS[menuView];$('menuHeading').textContent=menuView==='home'?'Dit næste eventyr':M.LABELS[menuView];
  $('menuMain').scrollTop=0;
  if(menuView==='library')renderLibrary();
+ if(menuView==='adventures')renderCampaignBrowser();
  if(menuView==='profile')renderMenuProfile();
  if(menuView==='achievements')renderAchievements();
  if(menuView==='character')renderMenuCharacter();
@@ -876,14 +877,91 @@ function renderAchievements(){
  if(!grid.children.length){const p=document.createElement('p');p.className='menu-empty';p.textContent='Ingen præstationer i denne kategori.';grid.append(p);}
 }
 function renderMenuCharacter(){const c=M.character(world);$('menuCharacterName').textContent=c.name;$('menuCharacterDetails').textContent=c.outfit+' dragt · '+c.hair+' hår · '+c.size+' størrelse · '+world.name;}
+// v1.8.5 world library. Metadata lives beside the world, not in the portable schema.
+const previewCache=new WeakMap();
+function libraryPreview(raw,w){
+ if(previewCache.has(raw))return previewCache.get(raw);
+ const c=document.createElement('canvas');c.width=c.height=64;c.setAttribute('aria-hidden','true');
+ const ctx=c.getContext('2d');if(!ctx)return null;
+ const img=ctx.createImageData(64,64);
+ for(let z=0;z<64;z++)for(let x=0;x<64;x++){
+  const wx=T.MIN+(x+.5)*T.SIZE/64,wz=T.MIN+(z+.5)*T.SIZE/64,y=T.heightAt(w,wx,wz),rgb=y<WATER?[.20,.57,.76]:T.colorAt(w,wx,wz),k=(z*64+x)*4;
+  for(let i=0;i<3;i++)img.data[k+i]=Math.round(rgb[i]*255);img.data[k+3]=255;
+ }
+ ctx.putImageData(img,0,0);
+ const point=(x,z)=>[(x-T.MIN)*64/T.SIZE,(z-T.MIN)*64/T.SIZE];
+ for(const o of w.placed){const [x,z]=point(o.x,o.z);ctx.fillStyle=o.obj==='goal'?'#ff6868':['house','ruin','stall','block'].includes(o.obj)?'#f2d29a':['tree','pine','bush'].includes(o.obj)?'#284d35':'#dce4ef';ctx.fillRect(x-1,z-1,2,2);}
+ const [x,z]=point(w.spawn.x,w.spawn.z);ctx.strokeStyle='#25324d';ctx.fillStyle='#ffdc73';ctx.beginPath();ctx.arc(x,z,2.4,0,Math.PI*2);ctx.fill();ctx.stroke();
+ previewCache.set(raw,c);return c;
+}
+function exportLibraryWorld(w){
+ const blob=new Blob([JSON.stringify(w,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=(M.cleanWorldName(w.name).replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'worldforge')+'.json';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);status('Verden eksporteret.');
+}
+async function commitLibrary(next,changes={},after=()=>{},message='Bibliotek opdateret.'){
+ if(saving){status('En verden er ved at blive gemt.');return false;}
+ saving=true;const ok=await storage.write({'wf-library':next,...changes});saving=false;
+ if(ok){library=next;after();const unlocked=refreshAchievements();if(unlocked.changed)void saveProfile();renderLibrary();renderMenuProfile();status(message+achievementMessage(unlocked.newly));}
+ else status('Ændringen kunne ikke gemmes. Biblioteket er uændret.');
+ return ok;
+}
+function libraryEntry(id){return library.find(it=>it?.id===id);}
+function libraryOpen(id,play){
+ if(!allowReplace())return;const it=libraryEntry(id);if(!it)return;
+ try{replace(validate(it.world),'Verden indlæst');currentId=id;if(play){playWorldId=id;setMode('play');}else saveLabel('Gemt i bibliotek');}catch(e){status('Verden kunne ikke åbnes: '+e.message);}
+}
+function libraryFavorite(id){
+ const it=libraryEntry(id);if(!it)return;
+ void commitLibrary(M.editLibraryEntry(library,id,{favorite:it.favorite!==true}),{},()=>{},it.favorite?'Fjernet fra favoritter.':'Tilføjet til favoritter.');
+}
+function libraryDuplicate(id){
+ if(saving)return;if(library.length>=30){status('Biblioteket er fuldt. Eksportér eller slet en verden først.');return;}
+ const it=libraryEntry(id);if(!it)return;
+ try{validate(it.world);const next=M.duplicateWorldEntry(library,id,globalThis.crypto?.randomUUID?.()||'w'+Date.now(),Date.now());if(!next)throw Error('Kunne ikke oprette en unik kopi.');void commitLibrary(next,{},()=>{},'Kopi gemt i Mine verdener.');}catch(e){status(e.message);}
+}
+function libraryRename(id){
+ const it=libraryEntry(id);if(!it||saving)return;
+ if(currentId===id&&(dirty||mode==='play')){status('Afslut eller gem den aktive verden, før du omdøber den.');return;}
+ const raw=prompt('Nyt navn på verdenen',it.world.name);if(raw===null)return;
+ const name=M.cleanWorldName(raw);if(name===it.world.name)return;
+ const w={...it.world,name},changes={};
+ if(storage.get('wf-current-id','')===id){const saved=storage.get('worldforge-v1-current',null);if(saved)changes['worldforge-v1-current']={...saved,name};}
+ const draft=storage.get('wf-recovery',null);if(draft?.id===id&&draft.world?.name===it.world.name)changes['wf-recovery']={...draft,world:{...draft.world,name}};
+ void commitLibrary(M.editLibraryEntry(library,id,{world:w,updated:Date.now()}),changes,()=>{if(currentId===id&&world.name===it.world.name){world.name=name;sync();if(dirty)scheduleRecovery();}},'Verden omdøbt.');
+}
+function libraryDelete(id){
+ const it=libraryEntry(id);if(!it||saving)return;
+ if(currentId===id&&(dirty||mode==='play')){status('Afslut eller gem den aktive verden, før du sletter den fra biblioteket.');return;}
+ if(!confirm('Slet '+it.world.name+' fra biblioteket? Eksportér den først, hvis du vil beholde en kopi.'))return;
+ const changes={};if(storage.get('wf-current-id','')===id)changes['wf-current-id']='';
+ const draft=storage.get('wf-recovery',null);if(draft?.id===id)changes['wf-recovery']={...draft,id:''};
+ void commitLibrary(library.filter(v=>v?.id!==id),changes,()=>{if(currentId===id){currentId='';markDirty();scheduleRecovery();}},'Verden slettet fra biblioteket.');
+}
 function renderLibrary(){
  const l=$('library');l.replaceChildren();$('recoverDraft').hidden=!storage.get('wf-recovery',null);
- if(!library.length){const p=document.createElement('p');p.className='menu-empty';p.textContent='Gem din første verden fra editoren, så vises den her.';l.append(p);}
- for(const it of library){try{let w=validate(it.world);card(l,w.name,w.placed.length+' objekter','◇',[['Spil',()=>{if(!allowReplace())return;replace(w,'Verden indlæst');currentId=it.id;playWorldId=it.id;setMode('play');}],['Redigér',()=>{if(!allowReplace())return;replace(w,'Verden indlæst');currentId=it.id;}],['Slet',()=>{if(!confirm('Slet den gemte verden?')||saving)return;saving=true;const next=library.filter(v=>v.id!==it.id);storage.write({'wf-library':next}).then(ok=>{saving=false;if(ok){library=next;if(currentId===it.id)currentId='';renderLibrary();status('Verden slettet fra biblioteket.');}else status('Verden kunne ikke slettes fra lageret.');});}]])}catch{const p=document.createElement('p');p.textContent='En gemt verden kunne ikke åbnes.';l.append(p);}}
+ const rows=M.libraryRows(library,profile,{query:$('librarySearch').value,filter:$('libraryFilter').value,sort:$('librarySort').value});
+ $('libraryCount').textContent=rows.length+' vist · '+library.length+' / 30 gemte · '+library.filter(it=>it?.favorite===true).length+' favoritter';
+ if(!rows.length){const p=document.createElement('p');p.className='menu-empty';p.textContent=library.length?'Ingen verdener matcher søgningen.':'Gem din første verden fra editoren, så vises den her.';l.append(p);}
+ for(const r of rows){try{
+  const w=validate(r.item.world),sub=r.mission+' · '+w.placed.length+' objekter'+(r.record?' · Rekord '+r.record+' sek.':'')+(r.updated?' · '+new Date(r.updated).toLocaleDateString('da-DK'):'');
+  const a=card(l,r.name,sub,'◇',[['Spil',()=>libraryOpen(r.id,true)],['Redigér',()=>libraryOpen(r.id,false)],[r.favorite?'★ Favorit':'☆ Favorit',()=>libraryFavorite(r.id)]]);
+  const art=a.querySelector('.worldart'),preview=libraryPreview(r.item.world,w);if(preview){art.replaceChildren(preview);art.classList.add('library-map');}
+  const fav=a.querySelector('.cardactions button:last-child');fav.setAttribute('aria-pressed',String(r.favorite));if(r.favorite)a.classList.add('favorite-world');
+  const details=document.createElement('details');details.className='library-details';const summary=document.createElement('summary');summary.textContent='Administrér verden';const actions=document.createElement('div');actions.className='cardactions';
+  actions.append(button('Omdøb',()=>libraryRename(r.id)),button('Duplikér',()=>libraryDuplicate(r.id)),button('Eksportér JSON',()=>exportLibraryWorld(w)),button('Slet',()=>libraryDelete(r.id)));
+  details.append(summary,actions);a.append(details);
+ }catch(e){const p=document.createElement('p');p.className='menu-empty';p.textContent=r.name+' kunne ikke åbnes. Eksportér den originale JSON fra din backup, hvis du har en.';l.append(p);}}
+}
+function renderCampaignBrowser(){
+ const a=$('campaign');a.replaceChildren();
+ const rows=M.campaignRows(campaigns,profile,{query:$('campaignSearch').value,difficulty:$('campaignDifficulty').value,filter:$('campaignFilter').value,sort:$('campaignSort').value});
+ $('campaignCount').textContent=rows.length+' / '+campaigns.length+' eventyr vist';
+ for(const r of rows){const [id,title,sub,icon,meta]=r.entry;card(a,title,sub+(r.record?' · Rekord '+r.record+' sek.':' · Ikke gennemført'),icon,[['Spil',()=>launchCampaign(id)],['Redigér',()=>launchCampaign(id,true)]],meta||M.META[id]);}
+ if(!rows.length){const p=document.createElement('p');p.className='menu-empty';p.textContent='Ingen eventyr matcher dine filtre.';a.append(p);}
 }
 function renderMenuHome(){
- const a=$('campaign');a.replaceChildren();
- for(const [id,title,sub,icon,meta] of campaigns){const record=profile.completed[id];card(a,title,sub+(Number.isFinite(record)&&record>0?' · Rekord '+record+' sek.':''),icon,[['Spil',()=>launchCampaign(id)],['Redigér',()=>launchCampaign(id,true)]],meta||M.META[id]);}
+ renderCampaignBrowser();
  const featured=M.featured(campaigns,profile),target=$('featuredCard');target.replaceChildren();if(featured){const [id,title,sub,icon,meta]=featured;card(target,title,sub,icon,[['Spil eventyr',()=>launchCampaign(id)],['Åbn i builder',()=>launchCampaign(id,true)]],meta||M.META[id]);$('featuredPlay').textContent='▶ '+title;$('featuredPlay').onclick=()=>launchCampaign(id);}
  $('currentWorldLabel').textContent=world.name+(dirty?' · Ikke gemte ændringer':' · Aktiv verden');
  $('continueAdventure').hidden=mode!=='play'||won;
@@ -904,7 +982,13 @@ for(const id of M.VIEWS)$('nav-'+id).onclick=()=>selectMenu(id);
 for(const [id,page] of [['allAdventures','adventures'],['homeCreate','create'],['homeLibrary','library'],['homeCharacter','character'],['homeProfile','profile'],['createTemplate','adventures']])$(id).onclick=()=>selectMenu(page);
 $('continueAdventure').onclick=()=>{if(mode!=='play'||won||$('hubPanel').hidden)return;closeHub();app.classList.add('playing');app.classList.remove('creating');clearInput();last=performance.now();sync();canvas.focus({preventScroll:true});};
 $('menuNew').onclick=$('libraryNew').onclick=()=>{if(allowReplace())$('newworld').onclick();};
-$('menuImport').onclick=()=>{if(allowReplace())$('import').onclick();};
+$('menuImport').onclick=$('libraryImport').onclick=()=>{if(allowReplace())$('import').onclick();};
+$('librarySearch').oninput=renderLibrary;
+for(const id of ['libraryFilter','librarySort'])$(id).onchange=renderLibrary;
+$('libraryReset').onclick=()=>{$('librarySearch').value='';$('libraryFilter').value='all';$('librarySort').value='recent';renderLibrary();};
+$('campaignSearch').oninput=renderCampaignBrowser;
+for(const id of ['campaignFilter','campaignDifficulty','campaignSort'])$(id).onchange=renderCampaignBrowser;
+$('campaignReset').onclick=()=>{$('campaignSearch').value='';$('campaignFilter').value=$('campaignDifficulty').value='all';$('campaignSort').value='order';renderCampaignBrowser();};
 $('characterEdit').onclick=()=>{setMode('build');setDrawer('world');};
 $('openAchievements').onclick=()=>selectMenu('achievements');
 $('achievementFilter').onchange=renderAchievements;

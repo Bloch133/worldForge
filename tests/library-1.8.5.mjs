@@ -1,0 +1,7 @@
+import assert from 'node:assert/strict';
+import * as M from '../menu.mjs';
+const worlds=[{id:'a',world:{name:'Øens eventyr',mission:'collect',placed:[1,2]},favorite:true,updated:10},{id:'b',world:{name:'Borg',mission:'finish',placed:[1]},updated:20}];const p={completed:{a:42,emerald:30}};
+assert.equal(M.libraryRows(worlds,p)[0].id,'b');assert.equal(M.libraryRows(worlds,p,{filter:'favorite'})[0].id,'a');assert.equal(M.libraryRows(worlds,p,{query:'krystal'})[0].id,'a');assert.equal(M.libraryRows(worlds,p,{sort:'record'})[0].id,'a');assert.equal(M.libraryRows(worlds,p,{filter:'unplayed'})[0].id,'b');assert.equal(M.libraryRows(worlds,p,{sort:'objects'})[0].id,'a');
+const copy=M.duplicateWorldEntry(worlds,'a','c',30);assert.equal(copy[0].id,'c');assert.equal(copy[0].favorite,false);copy[0].world.placed.push(3);assert.equal(worlds[0].world.placed.length,2);assert.equal(M.duplicateWorldEntry(worlds,'a','b',30),null);assert.equal(M.duplicateWorldEntry(Array(30).fill(worlds[0]),'a','c',30),null);
+assert.equal(M.upsertWorld(worlds,'a',{name:'Ny'},50)[0].favorite,true);assert.equal(M.editLibraryEntry(worlds,'a',{favorite:false})[0].favorite,false);assert.equal(worlds[0].favorite,true);assert.equal(M.campaignRows([['emerald','Emerald','Krystaller','🌴'],['temple','Temple','Gåder','🏛']],p,{difficulty:'Let'}).length,1);assert.equal(M.cleanWorldName('  '),'Min verden');
+console.log('World browser regression assertions passed.');

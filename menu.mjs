@@ -1,4 +1,4 @@
-// WorldForge 1.8.4 menu data; existing simulation and save schema remain unchanged.
+// WorldForge 1.8.5 menu data; existing simulation and save schema remain unchanged.
 export const VIEWS=['home','adventures','create','library','character','profile','achievements','settings','community'];
 export const LABELS={home:'Hovedmenu',adventures:'Eventyr',create:'Skab en verden',library:'Mine verdener',character:'Min karakter',profile:'Spillerprofil',achievements:'Præstationer',settings:'Indstillinger',community:'Fællesskab'};
 export const META={
@@ -218,4 +218,42 @@ export function selectAchievementTitle(p,id){
 
 export function achievementTitle(p){
  const state=achievementState(p);return ACHIEVEMENTS.find(a=>a.id===state.title)?.title||'';
+}
+
+// v1.8.5 world browser: immutable helpers; existing world schema and profile IDs retained.
+export const MISSIONS={"collect":"Krystaljagt","finish":"Find målet","switches":"Kontakter","time":"Tidsløb"};
+export function cleanWorldName(v){return (typeof v==='string'?Array.from(v.replace(/[\u0000-\u001f\u007f]/g,'').trim()).slice(0,60).join(''):'')||'Min verden';}
+
+export function worldSearch(v){return String(v??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('da-DK').trim();}
+
+export function worldTime(v){return Number.isFinite(v)&&v>=0&&v<=8640000000000000?v:0;}
+
+export function worldRecord(p,id){const n=Object.hasOwn(p?.completed||{},id)?p.completed[id]:0;return Number.isFinite(n)&&n>0?n:0;}
+
+export function libraryRows(items,profile,options={}){
+ const q=worldSearch(options.query),filter=options.filter||'all',sort=options.sort||'recent';
+ const rows=(Array.isArray(items)?items:[]).filter(it=>it&&typeof it.id==='string'&&it.world&&typeof it.world==='object').map(it=>({item:it,id:it.id,name:cleanWorldName(it.world.name),mission:MISSIONS[it.world.mission]||'Eventyr',missionKey:it.world.mission,updated:worldTime(it.updated),favorite:it.favorite===true,record:worldRecord(profile,it.id),objects:Array.isArray(it.world.placed)?it.world.placed.length:Array.isArray(it.world.cells)?it.world.cells.filter(c=>c?.obj).length:0}));
+ return rows.filter(r=>(!q||worldSearch(r.name+' '+r.mission).includes(q))&&(filter==='all'||filter==='favorite'&&r.favorite||filter==='completed'&&r.record>0||filter==='unplayed'&&!r.record||r.missionKey===filter)).sort((a,b)=>{const name=a.name.localeCompare(b.name,'da-DK',{sensitivity:'base'});return sort==='name'?name||b.updated-a.updated:sort==='objects'?b.objects-a.objects||name:sort==='record'?(a.record||Infinity)-(b.record||Infinity)||name:b.updated-a.updated||name;});
+}
+
+export function campaignRows(campaigns,profile,options={}){
+ const q=worldSearch(options.query),difficulty=options.difficulty||'all',filter=options.filter||'all',sort=options.sort||'order';
+ return (Array.isArray(campaigns)?campaigns:[]).map((entry,index)=>({entry,index,id:entry[0],name:entry[1],meta:entry[4]||META[entry[0]]||{},record:worldRecord(profile,entry[0])})).filter(r=>(!q||worldSearch([r.name,r.entry[2],r.meta.story,r.meta.difficulty].join(' ')).includes(q))&&(difficulty==='all'||r.meta.difficulty===difficulty)&&(filter==='all'||filter==='completed'&&r.record>0||filter==='unplayed'&&!r.record)).sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'da-DK'):sort==='record'?(a.record||Infinity)-(b.record||Infinity)||a.index-b.index:a.index-b.index);
+}
+
+export function upsertWorld(items,id,world,now){
+ const prior=items.find(it=>it?.id===id);
+ const item={...(prior||{}),id,world,updated:worldTime(now),favorite:prior?.favorite===true};
+ return [item,...items.filter(it=>it?.id!==id)];
+}
+
+export function editLibraryEntry(items,id,changes){
+ return items.map(it=>it?.id===id?{...it,...changes,id:it.id}:it);
+}
+
+export function duplicateWorldEntry(items,id,newId,now){
+ const source=items.find(it=>it?.id===id);
+ if(!source||!source.world||items.length>=30||items.some(it=>it?.id===newId)||!newId||newId===id)return null;
+ const world=JSON.parse(JSON.stringify(source.world));world.name=cleanWorldName(Array.from(cleanWorldName(world.name)).slice(0,52).join('')+' (kopi)');
+ return [{id:newId,world,updated:worldTime(now),favorite:false},...items];
 }
