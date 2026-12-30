@@ -1,6 +1,8 @@
 // Load a pinned renderer; old gameplay remains available if the dependency cannot load.
 import {createStorage} from './storage.mjs';
 import * as scale from './scale.mjs';
+import * as combat from './combat.mjs';
+window.WFCombat=combat;
 window.WFScale=scale;
 import * as terrain from './terrain.mjs';
 window.WFTerrain=terrain;

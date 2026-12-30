@@ -1,3 +1,7 @@
+# WorldForge 1.7.0 Combat & Weapons
+
+- Directional melee combat, sword and hammer, enemy health and defeat, touch and keyboard controls.
+
 # WorldForge 1.6.6 World Scale
 
 - Smaller characters, scale-aware controls/camera and isolated previous-save migration.

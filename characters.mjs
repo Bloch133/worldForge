@@ -97,7 +97,7 @@ export function createCharacters(T,scene,shadows){
     m.cloth.color.set(({blue:'#4376bd',green:'#39965c',red:'#bc5149',purple:'#8850b6'})[w.outfit]||'#4376bd');
     explorerHair.visible=!isBuilder;builderHair.visible=isBuilder;adventurerGear.visible=!isBuilder;builderGear.visible=isBuilder;
     goggles.visible=w.hat==='cap';crown.visible=w.hat==='crown';
-    sword.visible=!isBuilder&&!inBuild;hammer.visible=isBuilder||inBuild;
+    sword.visible=!inBuild&&s.weapon!=='hammer';hammer.visible=inBuild||s.weapon==='hammer';
     const now=s.now||0,dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
     const speed=inBuild?0:Math.min(1,Math.max(0,s.speed||0));
     const airborne=!inBuild&&s.grounded===false,landing=!inBuild&&(s.landUntil||0)>now,building=inBuild&&(s.buildUntil||0)>now;
@@ -116,7 +116,7 @@ export function createCharacters(T,scene,shadows){
       arms[i].rotation.x=airborne?-1.05:stride*-sign*.78;
       arms[i].rotation.z=sign*.12;
     }
-    if(!inBuild){arms[1].rotation.x-=.32;}
+    if(!inBuild){arms[1].rotation.x-=.32;const p=s.attackProgress;if(Number.isFinite(p)&&p>=0&&p<1){const swing=Math.sin(p*Math.PI);arms[1].rotation.x=-.65-1.6*swing;arms[1].rotation.z=-.85+1.6*p;body.rotation.y=(p-.5)*.8;}else body.rotation.y=0;}else body.rotation.y=0;
     if(building){arms[1].rotation.x=-1.85+Math.sin(now*.022)*.65;body.rotation.z=.08;}
     scarfTail.rotation.x=.12+speed*.45+Math.sin(now*.009)*.10;
   }

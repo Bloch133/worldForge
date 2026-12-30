@@ -1,0 +1,2 @@
+# WorldForge 1.7.0 — Combat & Weapons
+Sword: 1 damage, 0.48 s cooldown. Hammer: 2 damage, 0.85 s cooldown. Slimes have 3 HP. Directional melee hit detection, reach scales with character size, height and approximate obstacle checks, visible swing/health bars, defeat state reset on restart. Mobile attack and weapon swap; PC F/Q. Both weapons available immediately, starting weapon stored per world. Existing enemies keep patrol/contact behavior; more AI and inventory later. Local single-player only. No new terrain or prop scale changes. Browser and device validation pending.

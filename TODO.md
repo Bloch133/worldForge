@@ -1,0 +1,17 @@
+# WorldForge – TODO / backlog
+
+## Visual polish (deferred at owner's request)
+- [ ] Fine-tune relative dimensions of buildings, doors, trees, rocks, furniture, props, vegetation, characters and future NPCs/enemies. Review against GameGlobe-inspired art direction.
+- [ ] Audit scale relationships at 50%, 70% and 100% hero settings; prioritize the default 50%.
+- [ ] Review collision footprints and placement previews after any model-scale adjustments. Preserve existing worlds or migrate explicitly.
+- [ ] Confirm proportions on iPhone and PC before v2.0.
+
+## Adventure Update
+- [x] v1.7.0 – initial melee combat and two weapons (implementation; device testing pending).
+- [ ] v1.7.1 – enemy AI and variations.
+- [ ] v1.7.2 – NPCs and dialogue.
+- [ ] v1.7.3 – quests.
+- [ ] v1.7.4 – inventory and rewards.
+- [ ] v1.7.5 – visual logic.
+- [ ] v1.7.6 – adventure levels.
+- [ ] v1.7.7 – stability and device testing.
