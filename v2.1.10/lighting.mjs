@@ -4,7 +4,7 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
 const CASTERS=new Set(['tree','pine','rock','house','block','fence','barrel','stall','ruin','arch','bush','mushroom','lantern','torch','portal']);
 const SHAPE={tree:[.58,.58,2.1],pine:[.52,.52,2.1],house:[.55,.55,1.64],rock:[.43,.37,.65],bush:[.38,.38,.65],portal:[.48,.24,1.45]};
-const GLOWS={torch:[1.35,.78,2],lantern:[1.55,.7,2],portal:[1.25,.65,3],crystal:[.6,.24,3]};
+const GLOWS={torch:[1.35,.78,2],lantern:[1.55,.7,2],portal:[1.25,.65,3]};
 export function lightSettings(style,advanced=true){
  if(!advanced||style==='classic')return {hemi:1,sun:1,exposure:1,ao:0,shadow:0,glow:0};
  return style==='sunset'?{hemi:.80,sun:1.04,exposure:.99,ao:.63,shadow:.68,glow:.85}:{hemi:.88,sun:1.03,exposure:1.00,ao:.57,shadow:.58,glow:.65};
