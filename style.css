@@ -180,3 +180,63 @@ footer{display:flex;justify-content:space-between;gap:8px;align-items:center;col
 .object-panel{display:grid;gap:8px}.object-panel[hidden]{display:none}.object-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.object-panel .object-check{display:flex;align-items:center;gap:7px}.object-panel .object-check input{width:auto}.object-panel #confirmObject{background:#527d56;border-color:#96d6a0}.object-panel button:disabled{opacity:.42}.object-panel #placementStatus{font-size:12px;color:#d9e8ff}
 
 .placement-bar{position:absolute;z-index:6;left:50%;bottom:108px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:5px 7px;border-radius:12px;background:#1a2348e8;border:1px solid #b7c6f17a;color:#fff;font-size:12px;max-width:90%}.placement-bar[hidden]{display:none}.placement-bar #stageConfirm{background:#527d56;border-color:#96d6a0;white-space:nowrap}.placement-bar button{padding:7px 9px}.placement-bar button:disabled{opacity:.42}.placement-bar span{max-width:110px;line-height:1.15}@media(max-height:500px){.placement-bar{bottom:100px}}
+
+/* 1.6.3 — WorldForge studio: full-screen stage, gold/purple floating tools. */
+:root{--forge-bg:#1b1733;--forge-panel:#201c3aee;--forge-edge:#8874ba75;--forge-gold:#ffcf65}
+#app.creating{position:fixed;inset:0;height:100dvh;min-height:0;overflow:hidden;background:var(--forge-bg);overscroll-behavior:none}
+#app.creating .topbar{position:absolute;inset:0 0 auto;z-index:20;padding:calc(env(safe-area-inset-top,0px) + 7px) calc(env(safe-area-inset-right,0px) + 12px) 7px calc(env(safe-area-inset-left,0px) + 12px);background:#201a38f2;gap:8px;flex-wrap:nowrap;border-bottom:1px solid var(--forge-edge);height:calc(58px + env(safe-area-inset-top,0px))}
+#app.creating .logo{width:34px;height:34px;border-radius:10px;font-size:23px;background:linear-gradient(145deg,#fff1ad,#eeb84b);color:#4d3369}
+#app.creating .brand{gap:7px}#app.creating .brand h1{font-size:18px;white-space:nowrap}#app.creating .brand h1 span{color:var(--forge-gold)}#app.creating .brand p{font-size:7px;letter-spacing:1px;white-space:nowrap}
+#app.creating .topbar button{font-size:11px;min-width:0;padding:7px 10px;border-radius:9px}
+#app.creating .workspace,#app.creating .stage{position:absolute;inset:0;margin:0;padding:0;width:100%;height:100%;min-height:0;display:block;overflow:hidden}
+#app.creating .viewport{position:absolute;inset:calc(58px + env(safe-area-inset-top,0px)) 0 0;width:100%;height:auto;min-height:0;margin:0;border:0;border-radius:0;box-shadow:none}
+#app.creating footer{display:none}
+#app.creating .hud{top:12px;left:calc(236px + env(safe-area-inset-left,0px));right:auto;width:max-content;max-width:calc(100% - 510px);padding:7px 10px;background:#1a2138cf;border-radius:10px;pointer-events:none}
+#app.creating .hud .mode-tag,#app.creating #objective{display:none}
+#app.creating .hud h2{font-size:16px}#app.creating .stats{margin-top:4px;gap:4px}#app.creating .stats span{padding:3px 6px;font-size:10px}
+#app.creating button{background:linear-gradient(180deg,#40335e,#2c2549);border-color:#8171a7;color:#faf4ff;box-shadow:0 2px 6px #0003}
+#app.creating button.active,#app.creating .play-quick{background:linear-gradient(180deg,#9169d0,#6845aa);border-color:var(--forge-gold)}
+#app.creating input[type=range]{accent-color:var(--forge-gold)}
+.forge-inspector,.forge-world,.forge-dock,.quick-object-tools,.tool-chip{display:none}
+#app.creating .forge-library,#app.creating .forge-inspector,#app.creating .forge-world{position:absolute;z-index:12;top:calc(70px + env(safe-area-inset-top,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px));width:214px;max-height:none;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:10px;background:var(--forge-panel);border:1px solid var(--forge-edge);border-radius:14px;box-shadow:0 8px 25px #0005}
+#app.creating .forge-library{left:calc(10px + env(safe-area-inset-left,0px));display:block}
+#app.creating .forge-inspector{right:calc(10px + env(safe-area-inset-right,0px));display:block;width:232px}
+#app.creating .forge-world{right:calc(10px + env(safe-area-inset-right,0px));width:260px;display:none}
+#app.creating.drawer-world .forge-world{display:block;z-index:15}
+#app.creating.drawer-world .forge-inspector{display:none}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:5px}.drawer-head h2{font-size:19px;line-height:1.15}.drawer-close{padding:5px 8px!important;min-height:34px}
+#app.creating .forge-library input{font-size:12px;border-radius:8px;padding:8px;background:#130f2a;border-color:#635286;margin-bottom:8px}
+#app.creating .tabs{gap:4px;margin-bottom:5px}#app.creating .tabs button{padding:5px 7px;font-size:10px;border-radius:7px}
+.asset-meta{font-size:10px;color:#c1b2dc;margin:3px 0 7px}
+#app.creating .toolgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#app.creating .toolgrid button{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:0;gap:3px;padding:4px;border-radius:9px;overflow:hidden;text-align:center;font-size:10px}
+.asset-art{height:56px;width:100%;display:grid;place-items:center;overflow:hidden;border-radius:6px;background:radial-gradient(ellipse at 50% 40%,#5f527d,#28223f)}
+.asset-art img{width:100%;height:100%;object-fit:contain;pointer-events:none}.asset-art .symbol{font-size:25px}.asset-label{overflow-wrap:anywhere;line-height:1.2;padding:1px 0 2px}
+.asset-art[data-material=grass]{background:#78bc4e}.asset-art[data-material=dirt]{background:#bf9360}.asset-art[data-material=sand]{background:#e2c78f}.asset-art[data-material=stone]{background:#a9b5c3}.asset-art[data-material=snow]{background:#dceaf2}.asset-art[data-material=mud]{background:#825a3b}
+.empty-assets{grid-column:1/-1;color:#c9bbdc;font-size:12px;padding:8px}
+#app.creating .panel{margin-top:8px;padding-top:8px;gap:7px}#app.creating .panel label{font-size:11px}#app.creating .panel button{font-size:11px;padding:7px 8px}
+.inspector-hint{margin-top:9px;font-size:11px;color:#b9afd1}
+#app.creating .forge-dock{display:flex;position:absolute;z-index:16;left:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);align-items:center;gap:5px;background:#211a3aeb;border:1px solid var(--forge-edge);border-radius:14px;padding:6px;max-width:calc(100% - 18px);white-space:nowrap}
+.forge-dock button{padding:8px 10px;border-radius:8px;font-size:12px;min-height:36px}.dock-divider{height:27px;width:1px;background:#8e7db155}
+#app.creating .editor-modes{bottom:calc(62px + env(safe-area-inset-bottom,0px));padding:4px;background:#211a3ae8}
+#app.creating .placement-bar{bottom:calc(105px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 28px)}
+#app.creating .quick-object-tools:not([hidden]){display:flex;position:absolute;z-index:5;left:50%;bottom:calc(148px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:3px;gap:4px;background:#211a3adc;border:1px solid var(--forge-edge);border-radius:9px}
+.quick-object-tools button{font-size:15px;min-width:32px;min-height:31px;padding:3px 6px;border-radius:7px}
+#app.creating .tool-chip{display:block;position:absolute;left:50%;top:9px;transform:translateX(-50%);z-index:4;padding:4px 9px;border-radius:8px;background:#211a3abf;font-size:11px;color:#ffdb88;pointer-events:none}
+#app.creating .camera-tools{right:calc(252px + env(safe-area-inset-right,0px));top:12px;gap:5px}#app.creating .camera-tools button{width:36px;height:36px;border-radius:9px}
+#app.creating .status{bottom:calc(195px + env(safe-area-inset-bottom,0px));padding:3px 9px;font-size:11px;pointer-events:none;background:#1a2138ad;max-width:45%;box-shadow:none}
+#app.creating .touch-controls{display:none}
+@media(min-width:1051px) and (pointer:fine){#app.creating .drawer-close{display:none}#app.creating .forge-dock #openLibrary,#app.creating .forge-dock #openInspector{display:none}}
+@media(max-width:1050px),(pointer:coarse){
+ #app.creating .forge-library,#app.creating .forge-inspector,#app.creating .forge-world{display:none;width:min(290px,calc(100% - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));bottom:calc(62px + env(safe-area-inset-bottom,0px));z-index:14}
+ #app.creating.drawer-library .forge-library,#app.creating.drawer-inspector .forge-inspector,#app.creating.drawer-world .forge-world{display:block}
+ #app.creating .hud{left:calc(8px + env(safe-area-inset-left,0px));max-width:55%;top:8px}#app.creating .hud h2{font-size:14px}
+ #app.creating .camera-tools{right:calc(8px + env(safe-area-inset-right,0px));top:8px}
+ #app.creating .tool-chip{top:8px;left:auto;right:calc(54px + env(safe-area-inset-right,0px));transform:none;max-width:26%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #app.creating .topbar .file-actions #export,#app.creating .topbar .file-actions #import{display:none}
+ #app.creating .forge-dock button{padding:6px 8px;min-height:39px;font-size:12px}
+ #app.creating .asset-art{height:64px}#app.creating .toolgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #app.creating .status{max-width:65%;bottom:calc(184px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:520px){#app.creating .brand p,#app.creating .topbar .file-actions{display:none}#app.creating .topbar .mode{gap:4px}#app.creating .brand h1{font-size:15px}#app.creating .forge-dock button{padding:6px 7px;font-size:11px}#app.creating .forge-dock{gap:3px;padding:4px}#app.creating .forge-dock .dock-divider{display:none}#app.creating .forge-dock button span{font-size:10px}}
+@media(max-height:500px) and (orientation:landscape){#app.creating .topbar{height:calc(43px + env(safe-area-inset-top,0px));padding-top:calc(3px + env(safe-area-inset-top,0px));padding-bottom:3px}#app.creating .viewport{top:calc(43px + env(safe-area-inset-top,0px))}#app.creating .forge-library,#app.creating .forge-inspector,#app.creating .forge-world{top:calc(49px + env(safe-area-inset-top,0px))}#app.creating .quick-object-tools:not([hidden]){left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:none;flex-direction:column;gap:2px}#app.creating .quick-object-tools button{min-height:25px;min-width:29px;font-size:13px}#app.creating .status{display:none}#app.creating .camera-tools button{width:32px;height:32px}#app.creating .forge-dock button{min-height:32px;padding:5px 8px}#app.creating .editor-modes{bottom:calc(49px + env(safe-area-inset-bottom,0px))}#app.creating .placement-bar{bottom:calc(88px + env(safe-area-inset-bottom,0px))}}

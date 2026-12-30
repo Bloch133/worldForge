@@ -1,3 +1,7 @@
+# WorldForge 1.6.3 Builder Interface Preview
+
+- Full-window studio UI, mesh-derived thumbnails, search, categories, mobile drawers and camera pan.
+
 # WorldForge 1.6.2 Object Builder Preview
 
 - Independent free object placement and transforms, preview, migration and updated gameplay collision.
