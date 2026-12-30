@@ -1,3 +1,7 @@
+# WorldForge 1.7.5 — Visual Logic
+
+- Four-node visual event chains, object links, conditions, delays, gate overrides, controlled platforms, enemy activation and messages.
+
 # WorldForge 1.7.4 — Inventory & Rewards
 
 - Adventure-local inventory, gold, healing potions, shield charges, unlockable existing weapons, configurable chests, pickups and quest loot.

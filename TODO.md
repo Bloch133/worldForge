@@ -12,6 +12,6 @@
 - [x] v1.7.2 – NPCs and dialogue (implementation; device testing pending).
 - [x] v1.7.3 – quests (implementation; device testing pending).
 - [x] v1.7.4 – inventory and rewards (implementation; device testing pending).
-- [ ] v1.7.5 – visual logic.
+- [x] v1.7.5 – visual logic (implementation; device testing pending).
 - [ ] v1.7.6 – adventure levels.
 - [ ] v1.7.7 – stability and device testing.

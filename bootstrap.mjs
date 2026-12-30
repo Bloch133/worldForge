@@ -11,6 +11,8 @@ import * as quests from './quests.mjs';
 window.WFQuests=quests;
 import * as inventory from './inventory.mjs';
 window.WFInventory=inventory;
+import * as logic from './logic.mjs';
+window.WFLogic=logic;
 window.WFScale=scale;
 import * as terrain from './terrain.mjs';
 window.WFTerrain=terrain;

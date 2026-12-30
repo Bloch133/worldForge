@@ -1,6 +1,6 @@
 'use strict';
-const CACHE='worldforge-preview-1.7.4-inventory:'+self.registration.scope;
-const FILES=['./','./index.html','./style.css','./game.js','./online.js','./bootstrap.mjs','./engine.mjs','./characters.mjs','./terrain.mjs','./objects.mjs','./environment.mjs','./storage.mjs','./scale.mjs','./combat.mjs','./enemies.mjs','./npcs.mjs','./quests.mjs','./inventory.mjs','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
+const CACHE='worldforge-preview-1.7.5-logic:'+self.registration.scope;
+const FILES=['./','./index.html','./style.css','./game.js','./online.js','./bootstrap.mjs','./engine.mjs','./characters.mjs','./terrain.mjs','./objects.mjs','./environment.mjs','./storage.mjs','./scale.mjs','./combat.mjs','./enemies.mjs','./npcs.mjs','./quests.mjs','./inventory.mjs','./logic.mjs','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 const THREE='https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
 self.addEventListener('install',e=>e.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(FILES);try{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3500);try{const r=await fetch(THREE,{mode:'cors',signal:controller.signal});if(r.ok)await cache.put(THREE,r);}finally{clearTimeout(timer);}}catch{}await self.skipWaiting();})()));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('worldforge-preview-')&&k.endsWith(':'+self.registration.scope)&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
