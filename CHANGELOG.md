@@ -1,3 +1,7 @@
+# WorldForge 1.6.2 Object Builder Preview
+
+- Independent free object placement and transforms, preview, migration and updated gameplay collision.
+
 # WorldForge 1.6.1 Sculpt & Paint Preview
 
 - Continuous adjustable brushes, normalized six-material texture painting, water/drain tools and camera separation.

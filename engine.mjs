@@ -142,10 +142,16 @@ export function create(canvas){
     geom.setDrawRange(0,n);
     if(!dynamic)geom.computeBoundingSphere();
   }
+  const ghostMaterial=new THREE.MeshBasicMaterial({color:'#86ffd0',transparent:true,opacity:.43,depthWrite:false,side:THREE.DoubleSide});
+  const ghost=new THREE.Mesh(new THREE.BufferGeometry(),ghostMaterial);ghost.visible=false;ghost.renderOrder=5;scene.add(ghost);
+  const selectBox=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),new THREE.LineBasicMaterial({color:'#ffde72',depthWrite:false}));
+  selectBox.visible=false;selectBox.renderOrder=4;scene.add(selectBox);
+  function setPreview(data,normals,valid=true){if(!data){ghost.visible=false;return;}fill(ghost.geometry,data,normals,true);ghostMaterial.color.set(valid?'#86ffd0':'#ff6767');ghost.visible=true;ghost.frustumCulled=false;}
+  function setSelection(o){selectBox.visible=!!o;if(!o)return;selectBox.position.set(o.x,o.y+o.dims[2]*o.scale/2,o.z);selectBox.rotation.y=o.rotation*Math.PI/180;selectBox.scale.set(o.dims[0]*2*o.scale,o.dims[2]*o.scale,o.dims[1]*2*o.scale);}
   movingMesh.frustumCulled=false;
   let width=0,height=0;
   return {
-    setTerrain,setPaint,setHover,
+    setTerrain,setPaint,setHover,setPreview,setSelection,showPreview(value){ghost.visible=value;},
     setHero(state){characters.update(state);},
     setBuild(value){builder=value;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;},
     setStatic(data,normals){fill(staticMesh.geometry,data,normals,false);},

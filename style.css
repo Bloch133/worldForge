@@ -176,3 +176,5 @@ footer{display:flex;justify-content:space-between;gap:8px;align-items:center;col
 .editor-modes button.active{background:linear-gradient(180deg,#9168dc,#60419e);border-color:#f6d884}
 .toolgrid button[data-tool=mud] .symbol{color:#946849}.toolgrid button[data-tool=land] .symbol{color:#9fe199}
 @media(max-width:700px){.editor-modes{bottom:51px;gap:4px;padding:4px}.editor-modes button{font-size:11px;padding:7px 9px}}
+
+.object-panel{display:grid;gap:8px}.object-panel[hidden]{display:none}.object-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.object-panel .object-check{display:flex;align-items:center;gap:7px}.object-panel .object-check input{width:auto}.object-panel #confirmObject{background:#527d56;border-color:#96d6a0}.object-panel button:disabled{opacity:.42}.object-panel #placementStatus{font-size:12px;color:#d9e8ff}

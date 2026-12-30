@@ -1,6 +1,8 @@
 // Load a pinned renderer; old gameplay remains available if the dependency cannot load.
 import * as terrain from './terrain.mjs';
 window.WFTerrain=terrain;
+import * as objects from './objects.mjs';
+window.WFObjects=objects;
 const params=new URLSearchParams(location.search);
 if(!params.has('legacy')&&!params.has('2d')){
   try{
