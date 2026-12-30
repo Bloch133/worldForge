@@ -1,0 +1,20 @@
+// Load a pinned renderer; old gameplay remains available if the dependency cannot load.
+import * as terrain from './terrain.mjs';
+window.WFTerrain=terrain;
+import * as objects from './objects.mjs';
+window.WFObjects=objects;
+const params=new URLSearchParams(location.search);
+if(!params.has('legacy')&&!params.has('2d')){
+  try{
+    const mod=await Promise.race([import('./engine.mjs'),new Promise((_,reject)=>setTimeout(()=>reject(new Error('3D loader timeout')),9000))]);
+    window.WFThree=mod;
+  }catch(e){console.warn('Three.js unavailable; using legacy renderer.',e);}
+}
+function load(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('Could not load '+src));document.body.append(s);});}
+try{
+  await load('./game.js');
+  await load('./online.js');
+}catch(e){
+  const n=document.getElementById('bootError');if(n)n.textContent=e.message;
+}
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js').catch(console.warn);
