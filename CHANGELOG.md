@@ -1,3 +1,7 @@
+# WorldForge 1.6.1 Sculpt & Paint Preview
+
+- Continuous adjustable brushes, normalized six-material texture painting, water/drain tools and camera separation.
+
 # WorldForge 1.6.0 Terrain Foundation Preview
 
 - Continuous indexed heightfield; schema 2 migration; shared terrain collision; organic brush and separate water.

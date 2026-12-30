@@ -169,3 +169,10 @@ footer{display:flex;justify-content:space-between;gap:8px;align-items:center;col
 
 /* 1.6.0 terrain foundation */
 .toolgrid button[data-tool=smooth] .symbol{color:#b4e6b1}
+
+/* 1.6.1 persistent editor input mode, kept clear of the HUD and camera buttons. */
+.editor-modes{position:absolute;z-index:5;left:50%;bottom:55px;transform:translateX(-50%);display:flex;gap:6px;padding:5px;border:1px solid #b7c6f17a;background:#1a2348e8;border-radius:16px;box-shadow:0 6px 20px #0005;white-space:nowrap;touch-action:manipulation}
+.editor-modes button{font-size:12px;padding:8px 11px;background:#28375b}
+.editor-modes button.active{background:linear-gradient(180deg,#9168dc,#60419e);border-color:#f6d884}
+.toolgrid button[data-tool=mud] .symbol{color:#946849}.toolgrid button[data-tool=land] .symbol{color:#9fe199}
+@media(max-width:700px){.editor-modes{bottom:51px;gap:4px;padding:4px}.editor-modes button{font-size:11px;padding:7px 9px}}
