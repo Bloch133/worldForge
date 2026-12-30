@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import * as C from '../combat.mjs';
+const enemy=(id,x,z)=>({id,obj:'enemy',x,z,rotation:0,scale:1});
+const player={x:0,z:0,y:0,dir:0},objs=[enemy('front',0,.65),enemy('rear',0,-.65),enemy('far',0,3)];
+const state=C.createCombat(objs),height=()=>0;
+assert.equal(C.swing(state,player,objs,0,'sword',.5,height).hits,1);
+assert.equal(state.enemies.get('front').hp,2);
+assert.equal(state.enemies.get('rear').hp,3);
+assert.equal(C.swing(state,player,objs,.1,'sword',.5,height).started,false);
+assert.equal(C.swing(state,player,objs,.5,'hammer',.5,height).kills,1);
+assert.equal(C.swing(state,player,objs,1.5,'hammer',.5,height).kills,0);
+assert.equal(state.defeated,1);
+assert.equal(C.swing(C.createCombat(objs),player,objs,0,'sword',.5,()=>3).hits,0);
+assert.equal(C.swing(C.createCombat(objs),player,objs,0,'sword',.5,height,()=>true).hits,0);
+assert.equal(C.createCombat(objs).enemies.get('front').hp,3);
+console.log('Combat regression assertions passed.');
