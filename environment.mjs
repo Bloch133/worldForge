@@ -8,12 +8,12 @@ export function makeEnvironment(world,heightAt,weightsAt,contains,water,low=fals
   const px=x+rnd()*spacing,pz=z+rnd()*spacing,py=heightAt(world,px,pz),weights=weightsAt(world,px,pz),chance=rnd(),rotation=rnd()*Math.PI*2;
   if(Math.abs(px)>11.35||Math.abs(pz)>11.35||occupied(px,pz))continue;
   const slope=Math.hypot(heightAt(world,px+.12,pz)-heightAt(world,px-.12,pz),heightAt(world,px,pz+.12)-heightAt(world,px,pz-.12))/.24;
-  if(py>water+.12&&slope<.9&&weights[0]>.7&&chance<.75&&grass.length<limit){
+  if(py>water+.12&&slope<.9&&weights[0]>.7&&chance<.75){
    grass.push({x:px,y:py,z:pz,rotation,scale:.65+rnd()*.65,tint:rnd()});
-   if(chance<.045&&flowers.length<(low?45:130))flowers.push({x:px,y:py,z:pz,rotation,scale:.65+rnd()*.55,tint:rnd()});
-   if(chance<.012&&motes.length<36)motes.push({x:px,y:py+.25+rnd()*.8,z:pz,phase:rnd()*6.28});
+   if(chance<.045)flowers.push({x:px,y:py,z:pz,rotation,scale:.65+rnd()*.55,tint:rnd()});
+   if(chance<.012)motes.push({x:px,y:py+.25+rnd()*.8,z:pz,phase:rnd()*6.28});
   }
-  if(py>water+.025&&py<water+.16&&slope<1.4&&chance<.22&&reeds.length<(low?45:100))reeds.push({x:px,y:py,z:pz,rotation,scale:.6+rnd()*.6,tint:rnd()});
+  if(py>water+.025&&py<water+.16&&slope<1.4&&chance<.45)reeds.push({x:px,y:py,z:pz,rotation,scale:.6+rnd()*.6,tint:rnd()});
  }
  // Marching triangles with the same mesh diagonal as terrain. Build a water-side
  // ribbon for foam, not another coplanar land surface.
@@ -31,5 +31,8 @@ export function makeEnvironment(world,heightAt,weightsAt,contains,water,low=fals
   const a=[x,heightAt(world,x,z),z],b=[x+step,heightAt(world,x+step,z),z],c=[x+step,heightAt(world,x+step,z+step),z+step],d=[x,heightAt(world,x,z+step),z+step];
   contour(a,d,c);contour(a,c,b);
  }
+ // Uniformly subsample all candidates rather than exhausting the budget in early rows.
+ function budget(list,max){for(let i=list.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[list[i],list[j]]=[list[j],list[i]];}if(list.length>max)list.length=max;}
+ budget(grass,limit);budget(flowers,low?45:130);budget(reeds,low?45:100);budget(motes,36);
  return {grass,flowers,reeds,shore,motes};
 }

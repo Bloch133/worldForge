@@ -111,7 +111,7 @@ const oldestKey=k=>'worldforge15:'+k;
 const legacyKey=k=>'worldforge14:'+k;
 const ancientKey=k=>'worldforge13:'+k;
 function load(){try{const s=localStorage.getItem(previewKey('worldforge-v1-current'))||localStorage.getItem(v163Key('worldforge-v1-current'))||localStorage.getItem(v162Key('worldforge-v1-current'))||localStorage.getItem(previousKey('worldforge-v1-current'))||localStorage.getItem(olderKey('worldforge-v1-current'))||localStorage.getItem(oldestKey('worldforge-v1-current'))||localStorage.getItem(legacyKey('worldforge-v1-current'))||localStorage.getItem(ancientKey('worldforge-v1-current'))||localStorage.getItem('worldforge-v1-current')||localStorage.getItem('worldforge-v02');if(s)return validate(JSON.parse(s));}catch(e){console.warn('Kunne ikke indlæse lokal verden',e);}return freshDemo();}
-function freshDemo(){const w=validate(baseWorld(true));return T.addDemoRelief(w);}
+function freshDemo(){const w=T.addDemoRelief(validate(baseWorld(true)));const accents=[['stall',-6.2,3.8,15,1.15],['barrel',-5.4,3.8,10,.85],['lantern',-2.2,3.7,0,1.15],['lantern',6.3,3.7,0,1.15],['mushroom',-7.4,-3.8,45,1.2],['bush',-6.6,-4.2,30,1.05],['ruin',7.4,-5.7,20,1.1],['mushroom',6.3,-4.5,50,.9]];for(let i=0;i<accents.length;i++){const [obj,x,z,rotation,scale]=accents[i],o={id:'env-demo-'+i,obj,x,z,rotation,scale,channel:1};if(!O.placement(w,o,(x,z)=>T.heightAt(w,x,z),WATER)&&!w.placed.some(q=>O.contains(q,x,z,.5)))w.placed.push(o);}return w;}
 function status(s){$('status').textContent=s;}
 function remember(){history.push(clone(world));if(history.length>24)history.shift();future=[];dirty=true;}
 function changed(s){rebuild();sync();status(s);}

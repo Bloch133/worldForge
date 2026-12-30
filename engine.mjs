@@ -120,6 +120,7 @@ export function create(canvas){
   #endif
   `);};bladeMat.customProgramCacheKey=()=> 'wf-blade-164';
   const petalGeo=new THREE.SphereGeometry(1,7,5),petalMat=new THREE.MeshStandardMaterial({roughness:.85});
+  const stemGeo=new THREE.CylinderGeometry(.012,.017,1,5),stemMat=new THREE.MeshStandardMaterial({color:'#78ac58',roughness:1});
   const foamMat=new THREE.MeshBasicMaterial({color:'#dafbff',transparent:true,opacity:.61,depthWrite:false,side:THREE.DoubleSide,vertexColors:true});
   const moteMat=new THREE.PointsMaterial({color:'#fff0a5',size:.07,transparent:true,opacity:.65,depthWrite:false,sizeAttenuation:true});
   const dummy=new THREE.Object3D(),tint=new THREE.Color();
@@ -131,6 +132,7 @@ export function create(canvas){
    const low=environmentQuality==='low'||(environmentQuality==='auto'&&(mobile||quality==='low'));
    const d=makeEnvironment(world,T.heightAt,T.paintWeights,O.contains,T.WATER,low);
    for(const [geo,list] of [[grassGeo,d.grass],[reedGeo,d.reeds]])instanced(geo,bladeMat,list,(v,i,t,c)=>{t.position.set(v.x,v.y-.012,v.z);t.rotation.set(0,v.rotation,0);t.scale.setScalar(v.scale);c.set(geo===reedGeo?'#9cb65b':v.tint>.5?'#b4d56e':'#81bd67');});
+   instanced(stemGeo,stemMat,d.flowers,(v,i,t,c)=>{t.position.set(v.x,v.y+.09*v.scale,v.z);t.rotation.set(0,0,0);t.scale.set(1,.18*v.scale,1);c.set('#b5d68a');});
    const petals=[];for(const f of d.flowers){for(let j=0;j<5;j++){const a=f.rotation+j*Math.PI*2/5;petals.push({x:f.x+Math.cos(a)*.045*f.scale,y:f.y+.19*f.scale,z:f.z+Math.sin(a)*.045*f.scale,s:f.scale,c:f.tint>.55?'#edb6e4':'#fff3c9'});}petals.push({x:f.x,y:f.y+.20*f.scale,z:f.z,s:f.scale,c:'#f6c454'});}
    instanced(petalGeo,petalMat,petals,(v,i,t,c)=>{t.position.set(v.x,v.y,v.z);t.rotation.set(0,0,0);t.scale.set(.042*v.s,.022*v.s,.042*v.s);c.set(v.c);});
    const pos=[],colors=[];
