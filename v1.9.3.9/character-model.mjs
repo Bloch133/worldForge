@@ -1,6 +1,7 @@
 // WorldForge Adventurer V4.1 – Three.js r169 skin/animation adapter.
 // This module never changes gameplay or collision state. Legacy visuals remain a fallback.
 import {enhancedClips,GAIT} from './animation-clips.mjs';
+import {createWeaponSet} from './weapons.mjs';
 const LOADER='https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js';
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const MODEL_VERSION='4.1';
@@ -132,11 +133,10 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
   const config={params,coarse,...options};
   const root=new T.Group();root.name='WF_Adventurer_V4_1';root.visible=false;scene.add(root);
   let status='unloaded',mixer=null,layers=null,lastTime=null,model=null;
-  let equipment=null;
   let phase=0,idleTime=0,lastState=null,leanX=0,leanZ=0,chest=null,chestPose=null,leanQ=null,leanEuler=null,animation='Idle';
   const progress=new Map();
   const quality=selectQuality(config.params,config.coarse);
-  let loadedQuality=null;
+  let loadedQuality=null,equipment=null;
   const assetUrl=q=>new URL(`./assets/characters/adventurer-${q}.glb`,import.meta.url).href;
   const log=(...args)=>{if(!config.silent)console.warn('[WorldForge character]',...args);};
   async function load(){
@@ -163,22 +163,9 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
       if(!required.every(k=>layers.upper.actions.has(k)&&(k==='Attack'||layers.lower.actions.has(k))))throw new Error('Missing WorldForge animation clips');
       chest=model.getObjectByName('Chest');
       if(chest){chestPose=new T.Quaternion();leanQ=new T.Quaternion();leanEuler=new T.Euler(0,0,0,'YXZ');}
-      root.add(model);status='ready';
-      // Equipment loads independently: a missing weapon never breaks the hero.
       const hand=model.getObjectByName('RightHand');
-      if(hand){
-       const socket=new T.Group();socket.name='WeaponGrip';socket.position.set(-.012,-.045,.018);
-       // Asset +Y becomes palm-forward +Z. Both assets share grip origin.
-       socket.rotation.set(Math.PI/2,0,0);socket.scale.setScalar(.78);
-       hand.add(socket);equipment={socket,sword:null,hammer:null};
-       for(const key of ['sword','hammer'])void (async()=>{try{
-        const {GLTFLoader}=await import(LOADER);
-        const asset=await new GLTFLoader().loadAsync(new URL('./assets/weapons/ruby-'+key+'.gltf',import.meta.url).href);
-        if(!asset?.scene)return;asset.scene.visible=false;
-        asset.scene.traverse(o=>{if(o.isMesh){o.castShadow=!!shadows;o.receiveShadow=false;}});
-        socket.add(asset.scene);equipment[key]=asset.scene;
-       }catch(err){log('Weapon asset unavailable:',key,err);}})();
-      }
+      if(hand)equipment=createWeaponSet(T,hand,shadows,{silent:config.silent});
+      root.add(model);status='ready';
     }catch(err){status='error';root.visible=false;log('Using original character:',err);}
   }
   function update(s){
@@ -218,7 +205,7 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
       applyLayer(layers.lower,lower,dt,lowerTau,phase,idleTime,progress);
       applyLayer(layers.upper,upper,dt,upperTau,phase,idleTime,progress);
       mixer.update(0);
-      if(equipment){const key=s.mode==='build'?'hammer':s.weapon==='hammer'?'hammer':'sword';for(const k of ['sword','hammer'])if(equipment[k])equipment[k].visible=k===key;}
+      equipment?.update(s);
       // Bounded chest-only lean; never modify collision or player position.
       if(chest){
         const grounded=s.mode!=='build'&&s.grounded!==false;
@@ -233,7 +220,7 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
       lastState={x:s.x,y:s.y,z:s.z,dir,mode:s.mode,grounded:s.grounded,gaitDistance:s.gaitDistance};
     }catch(err){status='error';root.visible=false;log('Animation error; using original character.',err);legacy.update(s);}
   }
-  return {update,getStatus:()=>({status,quality:loadedQuality||quality,animation}),load};
+  return {update,getStatus:()=>({status,quality:loadedQuality||quality,animation,weapons:equipment?.getStatus()||null}),load};
 }
 
 // v1.9.3 normalized, interruptible animation transitions.

@@ -1,5 +1,6 @@
 // WF_ADVENTURER_V41 – WorldForge 1.8.0.5
 import {createModelCharacters} from './character-model.mjs';
+import {createWeaponSet} from './weapons.mjs';
 // Original WorldForge character prototypes. Mesh parts and rig are created once,
 // then animated via hierarchical transforms, without rebuilding geometry per frame.
 function createLegacyCharacters(T,scene,shadows){
@@ -79,16 +80,8 @@ function createLegacyCharacters(T,scene,shadows){
     box(leg,m.gold,0,-.338,.123,.07,.048,.025);
     legs.push(leg);
   }
-  // Tools are original stylized meshes; equipment is cosmetic at this milestone.
-  const sword=group(arms[1],0,-.31,.11);
-  cyl(sword,m.leather,0,.015,0,.032,.15);
-  box(sword,m.gold,0,.10,0,.235,.047,.061);
-  box(sword,m.steel,0,.35,0,.125,.46,.048);
-  part(sword,cone,m.steel,0,.63,0,.09,.17,.040);
-  const hammer=group(arms[1],0,-.30,.10);
-  cyl(hammer,m.leather,0,.11,0,.035,.40);
-  box(hammer,m.steel,0,.31,0,.27,.15,.17);
-  box(hammer,m.magic,0,.31,.093,.13,.084,.026);
+  // Legacy character shares the same actual GLB equipment; keep its existing attack-arm pivot.
+  const equipment=createWeaponSet(T,arms[1],shadows,{position:[.019,-.346,.01],scale:.86});
   let phase=0,last=0;
   function update(s){
     root.visible=!!s;if(!s)return;
@@ -99,7 +92,7 @@ function createLegacyCharacters(T,scene,shadows){
     m.cloth.color.set(({blue:'#4376bd',green:'#39965c',red:'#bc5149',purple:'#8850b6'})[w.outfit]||'#4376bd');
     explorerHair.visible=!isBuilder;builderHair.visible=isBuilder;adventurerGear.visible=!isBuilder;builderGear.visible=isBuilder;
     goggles.visible=w.hat==='cap';crown.visible=w.hat==='crown';
-    sword.visible=!inBuild&&s.weapon!=='hammer';hammer.visible=inBuild||s.weapon==='hammer';
+    equipment.update(s);
     const now=s.now||0,dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
     const speed=inBuild?0:Math.min(1,Math.max(0,s.speed||0));
     const airborne=!inBuild&&s.grounded===false,landing=!inBuild&&(s.landUntil||0)>now,building=inBuild&&(s.buildUntil||0)>now;
