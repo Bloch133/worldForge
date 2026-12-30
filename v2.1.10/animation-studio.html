@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>WorldForge – Character Animation Studio</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;font:15px system-ui,sans-serif;background:#101b28;color:#e8f1fa}body{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:100dvh;overflow:hidden}#stage{min-width:0;min-height:0;position:relative}canvas{display:block;width:100%;height:100%;touch-action:none}.panel{background:#152435;padding:20px;overflow:auto;display:flex;flex-direction:column;gap:12px;border-left:1px solid #36506b}h1{font-size:21px;line-height:1.2;margin:0}p{margin:0;color:#a8c0d8;line-height:1.45;font-size:13px}label{display:flex;flex-direction:column;gap:6px;color:#cad9e8;font-size:13px}select,button,input{font:inherit}select,button{background:#243c55;color:#fff;border:1px solid #41627e;border-radius:8px;padding:10px;min-height:42px}button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #69e1b4;outline-offset:3px}input[type=range]{width:100%;accent-color:#69e1b4}.row{display:flex;gap:8px}.row>*{flex:1}.status{border-top:1px solid #36506b;padding-top:12px;color:#88e0b7;font-size:13px;overflow-wrap:anywhere}a{color:#9ed6fa}#badge{position:absolute;top:16px;left:16px;background:#142335dd;padding:10px 12px;border-radius:8px;font-size:13px;pointer-events:none}#error{position:absolute;left:12px;right:12px;bottom:12px;background:#74382f;padding:12px;border-radius:8px}#error[hidden]{display:none}
+@media(max-width:680px){body{grid-template-columns:1fr;grid-template-rows:minmax(180px,1fr) minmax(0,42dvh)}.panel{padding:12px 16px;gap:8px;border-left:0;border-top:1px solid #36506b}h1{font-size:17px}#badge{top:8px;left:8px}}
+@media(max-height:500px) and (orientation:landscape){body{grid-template-columns:minmax(0,1fr) 260px;grid-template-rows:1fr}.panel{padding:12px;gap:8px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"}}</script>
+</head>
+<body>
+<main id="stage"><div id="badge">WORLDFORGE · v2.1.10 Animation Lab · Motion 2</div><div id="error" hidden role="alert"></div></main>
+<aside class="panel"><h1>Character Animation Studio – Ruby Equipment</h1><p>Træk for at rotere karakteren. Brug scroll eller knib for at zoome. Bevægelsen afspilles på stedet, så den kan vurderes uafhængigt af banefysikken.</p>
+<label>Våben<select id="weapon"><option value="sword">Ruby-sværd</option><option value="hammer">Ruby-hammer</option></select></label>
+<label>Animation<select id="action"><option value="idle">Idle</option><option value="walk">Gang – blød afrulning</option><option value="run">Løb – afsæt og svævefase</option><option value="sprint">Sprint (kun visuel test)</option><option value="jump">Hop – fuld sekvens</option><option value="fall">Fald</option><option value="land">Landing</option><option value="attack">Angreb – 3 slags rotation</option><option value="airattack">Luftangreb – dobbelt skade</option><option value="attack1">Angreb 1 – sideslag</option><option value="attack2">Angreb 2 – returslag</option><option value="attack3">Angreb 3 – overhead</option><option value="runattack">Løb + angreb</option><option value="build">Bygning</option><option value="gait">Kontinuerlig hastighedstest</option></select></label>
+<label>Afspilningshastighed <output id="rateOut">1.00×</output><input id="rate" type="range" min=".25" max="2" step=".05" value="1"></label>
+<label>Bevægelseshastighed <output id="gaitOut">60 %</output><input id="gait" type="range" min="0" max="1" step=".01" value=".60"></label>
+<label>Retning <output id="turnOut">0°</output><input id="turn" type="range" min="-180" max="180" step="1" value="0"></label>
+<div class="row"><button id="pause">Pause</button><button id="restart">Start forfra</button></div>
+<div class="row"><button id="camera">Nulstil kamera</button><button id="rotate" aria-pressed="false">Auto-rotation</button></div>
+<div id="status" class="status" role="status">Indlæser karakter…</div><p>Animationerne bruger de originale GLB-modeller med forbedrede runtime-klip. Sprint er kun en visuel test. Denne test ændrer ikke gemte verdener eller kampregler.</p><a href="./index.html">Tilbage til WorldForge</a></aside>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js';
+import {createCharacters} from './characters.mjs';
+const $=id=>document.getElementById(id);
+try{
+  const stage=$('stage'),scene=new THREE.Scene();scene.background=new THREE.Color(0x7194b2);
+  scene.add(new THREE.HemisphereLight(0xfff4dd,0x637b95,2.1));
+  const key=new THREE.DirectionalLight(0xffe6c1,2.4);key.position.set(3,5,4);scene.add(key);
+  const fill=new THREE.DirectionalLight(0xa6d7ff,.8);fill.position.set(-4,3,-4);scene.add(fill);
+  const grid=new THREE.GridHelper(8,16,0x54748c,0x91afc3);grid.position.y=-.008;scene.add(grid);
+  const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(1.75,devicePixelRatio||1));stage.prepend(renderer.domElement);
+  const camera=new THREE.PerspectiveCamera(42,1,.05,30);
+  const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=1.8;controls.maxDistance=8;controls.maxPolarAngle=Math.PI*.49;
+  function resetCamera(){camera.position.set(2.4,1.65,3.8);controls.target.set(0,.82,0);controls.update();}
+  resetCamera();
+  const hero=createCharacters(THREE,scene,false);
+  const world={hero:'adventurer',skin:'sand',hair:'brown',outfit:'blue',hat:'cap',heroScale:1};
+  let paused=false,clock=0,local=0,last=null,restartPose=false;
+  const rate=$('rate'),gait=$('gait'),turn=$('turn');
+  rate.oninput=()=>$('rateOut').value=Number(rate.value).toFixed(2)+'×';
+  gait.oninput=()=>$('gaitOut').value=Math.round(Number(gait.value)*100)+' %';
+  turn.oninput=()=>$('turnOut').value=turn.value+'°';
+  $('action').onchange=()=>{local=0;};
+  $('restart').onclick=()=>{local=0;restartPose=true;};
+  $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Afspil':'Pause';};
+  $('camera').onclick=resetCamera;
+  $('rotate').onclick=()=>{controls.autoRotate=!controls.autoRotate;$('rotate').setAttribute('aria-pressed',String(controls.autoRotate));};
+  function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+  new ResizeObserver(resize).observe(stage);resize();
+  function frame(t){
+    const dt=last===null?0:Math.min(.05,Math.max(0,(t-last)/1000));last=t;
+    if(!paused){clock+=dt*1000*Number(rate.value);local+=dt*Number(rate.value);}
+    const name=$('action').value;
+    const s={world,now:clock,x:0,y:0,z:0,groundY:0,dir:Number(turn.value)*Math.PI/180,mode:'play',speed:0,walk:false,grounded:true,vy:0,landUntil:0,attackProgress:-1,weapon:$('weapon').value};
+    if(name==='walk')s.speed=.35;
+    if(name==='run'||name==='runattack'||name==='sprint')s.speed=1;
+    if(name==='sprint')s.sprint=true;
+    if(name==='gait')s.speed=Number(gait.value);
+    if(name==='jump'||name==='airattack'){
+      const t=local%1.65,flight=.92;
+      if(t<flight){const p=t/flight;s.grounded=false;s.vy=6.2*(1-2*p);s.y=4*1.48*p*(1-p);}
+      else if(t<flight+.28){s.landDuration=280;s.landUntil=clock+280-(t-flight)*1000;}
+    }
+    if(name==='airattack'){const t=local%1.65,p=(t-.23)/.44;if(p>=0&&p<1){s.airAttack=true;s.attackProgress=p;}}
+    if(name==='fall'){
+      const p=(local%1.35)/.8;
+      if(p<1){s.grounded=false;s.vy=-6.2*p;s.y=.72*(1-p*p);}
+      else if(p<1+.28/.8){s.landDuration=280;s.landUntil=clock+280-(p-1)*800;}
+    }
+    if(name==='land'){const p=(local%1.15)/.28;if(p<1){s.landDuration=280;s.landUntil=clock+280*(1-p);}}
+    if(name.startsWith('attack')||name==='runattack'){const cycle=.8,p=(local%cycle)/.32;if(p<1){s.attackProgress=p;s.attackIndex=name==='attack1'?0:name==='attack2'?1:name==='attack3'?2:Math.floor(local/cycle)%3;}}
+    if(name==='build'){s.mode='build';const p=(local%1.2)/.36;if(p<1)s.buildUntil=clock+360*(1-p);}
+    s.walk=s.speed>.025;s.previewDistance=paused?0:dt*Number(rate.value)*s.speed*3.4;
+    if(restartPose){hero.update(null);restartPose=false;}
+    hero.update(s);
+    controls.update();renderer.render(scene,camera);
+    const info=hero.getStatus?.()||{};$('status').textContent='Model: '+(info.status||'reserve')+' / '+(info.quality||'')+' · '+(info.animation||'')+' · Våben: '+(info.weapons?.[$('weapon').value]||'reserve');
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}catch(err){$('error').hidden=false;$('error').textContent='3D kunne ikke startes: '+String(err.message||err);}
+</script></body></html>
