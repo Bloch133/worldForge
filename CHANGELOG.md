@@ -1,3 +1,7 @@
+# WorldForge 1.7.2 — NPC & Dialogue
+
+- Placeable NPCs, three visual roles, static/patrol behavior, two editable branching replies, portraits and proximity interaction. Local dialogue history for future quest integration.
+
 # WorldForge 1.7.1 — Enemy AI
 
 - Three configurable enemy types, patrol/chase/windup/recovery/return states, runtime positions, local obstacle avoidance and readable attack warnings.

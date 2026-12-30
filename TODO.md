@@ -9,7 +9,7 @@
 ## Adventure Update
 - [x] v1.7.0 – initial melee combat and two weapons (implementation; device testing pending).
 - [x] v1.7.1 – enemy AI and variations (implementation; device testing pending).
-- [ ] v1.7.2 – NPCs and dialogue.
+- [x] v1.7.2 – NPCs and dialogue (implementation; device testing pending).
 - [ ] v1.7.3 – quests.
 - [ ] v1.7.4 – inventory and rewards.
 - [ ] v1.7.5 – visual logic.

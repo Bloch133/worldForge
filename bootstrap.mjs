@@ -5,6 +5,8 @@ import * as combat from './combat.mjs';
 window.WFCombat=combat;
 import * as enemies from './enemies.mjs';
 window.WFEnemies=enemies;
+import * as npcs from './npcs.mjs';
+window.WFNpcs=npcs;
 window.WFScale=scale;
 import * as terrain from './terrain.mjs';
 window.WFTerrain=terrain;
