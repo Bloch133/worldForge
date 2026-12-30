@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import * as Q from '../quests.mjs';
+import * as O from '../objects.mjs';
+const npc=(id,quest)=>O.clean({id,obj:'npc',x:0,z:0,rotation:0,scale:1,npc:{name:id,quest}});
+const objects=[npc('main',{enabled:true,kind:'main',count:2}),npc('side',{enabled:true,type:'visit',target:'cp'}),{obj:'crystal'},{obj:'crystal'},{id:'cp',obj:'checkpoint'}];
+const states=Q.createQuests(objects),main=states.get('main'),side=states.get('side');
+assert.equal(Q.mainComplete(states),false);
+assert.equal(Q.accept(main,objects),true);
+assert.equal(Q.turnIn(main),false);
+Q.update(states,{taken:1,defeated:0,visited:new Set()});assert.equal(main.progress,1);
+Q.update(states,{taken:2,defeated:0,visited:new Set()});assert.equal(main.state,'ready');
+assert.equal(Q.mainComplete(states),false);assert.equal(Q.turnIn(main),true);assert.equal(Q.turnIn(main),false);assert.equal(Q.mainComplete(states),true);
+assert.equal(Q.accept(side,objects),true);Q.update(states,{taken:2,defeated:0,visited:new Set(['wrong'])});assert.equal(side.progress,0);
+Q.update(states,{taken:2,defeated:0,visited:new Set(['cp'])});assert.equal(side.state,'ready');
+assert.equal(Q.turnIn(side),true);assert.ok(Q.issue(Q.config({enabled:true,type:'visit',target:'missing'}),objects));
+assert.deepEqual(O.clean(JSON.parse(JSON.stringify(objects[0]))),objects[0]);
+console.log('Quest regression assertions passed.');
