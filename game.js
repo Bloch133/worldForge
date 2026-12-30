@@ -661,24 +661,29 @@ $('logicSave').onclick=()=>{
 };
 function setMode(m){closeLogic();closeInventory();closeQuestLog();closeDialogue();finishStroke();flushRecovery();clearObjectSelection();resetCanvasInput();closeMobileMenu();$('mobileMission').setAttribute('aria-expanded','false');document.querySelector('.hud').classList.remove('mission-open');mode=m;resetCombat();clearInput();taken.clear();channels.clear();opened.clear();rewarded=false;unlocked=false;closeHub();$('restart').hidden=m!=='play';won=false;noticePause=false;elapsed=0;health=3;checkpoint={...world.spawn};resetPlayer();zoom=1;panX=panZ=0;hover=null;$('notice').hidden=true;app.classList.toggle('playing',m==='play');app.classList.toggle('creating',m==='build');setDrawer(null);$('build').classList.toggle('active',m==='build');$('play').classList.toggle('active',m==='play');$('touchControls').hidden=m!=='play';$('editorModes').hidden=m!=='build';setEditorInput('edit');$('modeTag').textContent=(m==='build'?'CREATOR MODE':'ADVENTURE MODE')+(flat?' · 2D':engine?' · 3D':' · Legacy');$('help').textContent=m==='build'?'Hold og træk for at forme · To fingre: flyt / zoom · Kamera: rotér':'Joystick/'+(menuPreferences.keyboard==='azerty'?'ZQSD':'WASD')+' · E: tal · I: rygsæk · H: drik · J: missioner · F: angreb · '+(menuPreferences.keyboard==='azerty'?'R':'Q')+': våben';rebuild();sync();status((m==='play'?'Eventyret begynder!':'Klar til at bygge')+(flat?' · 2D-reservetilstand':''));if(m==='play')canvas.focus({preventScroll:true});}
 let last=performance.now(),hudTime=0,renderScale=1,avgFrame=16.7,fpsCount=0,fpsStart=0,lastAdapt=0,graphicsMode='auto',renderStopped=false,lastDraw=0;
+let nextDrawAt=0,lastSampleAt=null,betaSamples=[],betaError='';
 function updatePerformance(now,ms){
  if(ms>0&&ms<250)avgFrame=avgFrame*.94+ms*.06;
  if(!fpsStart)fpsStart=now;
  if(now-fpsStart>=1000){const fps=Math.round(fpsCount*1000/(now-fpsStart)),label=fps+' FPS · '+Math.round(renderScale*100)+' %';$('fpsReadout').textContent=label;$('gameFPS').textContent=label;fpsStart=now;fpsCount=0;}
- if(graphicsMode==='auto'&&now-lastAdapt>1800){if(avgFrame>27)renderScale=Math.max(.55,renderScale-.1);else if(avgFrame<18.5)renderScale=Math.min(1,renderScale+.05);lastAdapt=now;}
+ if(graphicsMode==='auto'&&now-lastAdapt>1800){renderScale=R.adaptiveScale(renderScale,avgFrame,menuPreferences.fps);lastAdapt=now;}
 }
 function frame(now){
- const ms=Math.max(0,now-last);last=now;
+ const started=performance.now(),ms=Math.max(0,now-last);last=now;
  if(renderStopped)return;
- if(document.hidden||!$('hubPanel').hidden){fpsStart=0;fpsCount=0;requestAnimationFrame(frame);return;}
+ if(document.hidden||!$('hubPanel').hidden){fpsStart=0;fpsCount=0;nextDrawAt=0;lastSampleAt=null;requestAnimationFrame(frame);return;}
  try{
- const paused=mode==='play'&&(won||noticePause||dialogSession||questOpen||inventoryOpen);if(!paused)updatePerformance(now,ms);else{fpsStart=0;fpsCount=0;}tickStroke(now);if(!paused)for(const dt of R.frameSteps(ms))physics(dt);if(mode==='play'){$('attack').disabled=elapsed<combat.nextAttack||won||noticePause||!!dialogSession||questOpen||inventoryOpen;$('weaponSwap').disabled=C.progress(combat,elapsed)>=0||won||!!dialogSession||questOpen||inventoryOpen;}
+ const paused=mode==='play'&&(won||noticePause||dialogSession||questOpen||inventoryOpen);if(!paused)updatePerformance(now,ms);else{fpsStart=0;fpsCount=0;lastSampleAt=null;}tickStroke(now);if(!paused)for(const dt of R.frameSteps(ms))physics(dt);if(mode==='play'){$('attack').disabled=elapsed<combat.nextAttack||won||noticePause||!!dialogSession||questOpen||inventoryOpen;$('weaponSwap').disabled=C.progress(combat,elapsed)>=0||won||!!dialogSession||questOpen||inventoryOpen;}
  if(mode==='play'&&!paused&&now-hudTime>500){syncStats();hudTime=now;}
  const dpr=Math.min(window.devicePixelRatio||1,1.8)*renderScale,w=Math.max(1,Math.round(canvas.clientWidth*dpr)),h=Math.max(1,Math.round(canvas.clientHeight*dpr));
- if(!R.frameAllowed(now,lastDraw,!!paused,w,h,canvas.width,canvas.height)||!M.renderDue(now,lastDraw,menuPreferences.fps,w!==canvas.width||h!==canvas.height)){requestAnimationFrame(frame);return;}lastDraw=now;if(!paused)fpsCount++;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+ const resized=w!==canvas.width||h!==canvas.height;
+ if(!R.frameAllowed(now,lastDraw,!!paused,w,h,canvas.width,canvas.height)){requestAnimationFrame(frame);return;}
+ const schedule=R.frameSchedule(now,nextDrawAt,menuPreferences.fps,resized);nextDrawAt=schedule.next;if(!schedule.draw){requestAnimationFrame(frame);return;}
+ lastDraw=now;if(!paused)fpsCount++;if(resized){canvas.width=w;canvas.height=h;}
  if(flat)drawFlat(now);else{cam=camera();if(engine){dynamic(now);engine.draw(cam,w,h,now);}else{gl.viewport(0,0,w,h);gl.clearColor(.61,.84,.98,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);for(let k of ['eye','R','U','F'])gl.uniform3fv(u[k],cam[k]);gl.uniform1f(u.aspect,cam.aspect);gl.uniform1f(u.focal,cam.focal);drawBuffer(staticBuf,staticCount);dynamic(now);}}
+ if(!paused){if(lastSampleAt!==null&&now-lastSampleAt<=250&&now>lastSampleAt){betaSamples.push({gap:now-lastSampleAt,cpu:Math.max(0,performance.now()-started)});if(betaSamples.length>120)betaSamples.shift();}lastSampleAt=now;}
  requestAnimationFrame(frame);
- }catch(err){renderStopped=true;console.error('WorldForge render error',err);clearInput();try{finishStroke();}catch{}flushRecovery();$('bootWarning').hidden=false;$('bootError').textContent='Grafikfejl: '+String(err.message||err)+'. Prøv reservetilstand nedenfor.';}
+ }catch(err){renderStopped=true;betaError='render-error';console.error('WorldForge render error',err);clearInput();try{finishStroke();}catch{}flushRecovery();$('bootWarning').hidden=false;$('bootError').textContent='Grafikfejl: '+String(err.message||err)+'. Prøv reservetilstand nedenfor.';}
 }
 
 // Continuous, time-based brush with one undo snapshot per gesture.
@@ -845,6 +850,7 @@ function selectMenu(value){
  if(menuView==='adventures')renderCampaignBrowser();
  if(menuView==='profile')renderMenuProfile();
  if(menuView==='achievements')renderAchievements();
+ if(menuView==='settings')renderBetaDiagnostics();
  if(menuView==='character')renderMenuCharacter();
 }
 function allowReplace(){if(saving){status('En verden er ved at blive gemt.');return false;}return !dirty||confirm('Den aktive verden har ikke-gemte ændringer. Vil du skifte verden? Du kan vælge Annuller og gemme først.');}
@@ -997,11 +1003,18 @@ function renderMenuHome(){
  $('currentWorldLabel').textContent=world.name+(dirty?' · Ikke gemte ændringer':' · Aktiv verden');
  $('continueAdventure').hidden=mode!=='play'||won;$('menuReturnGame').textContent=mode==='play'&&!won?'▶ Fortsæt eventyr':'✦ Åbn editor';
 }
+function renderBetaDiagnostics(){
+ const s=R.frameSummary(betaSamples),renderer=engine?'Three.js 3D':flat?'2D-reserve':'WebGL-reserve',info=engine?.getDiagnostics?.()||{},model=info.character||{};
+ const display=(v,suffix='')=>v===null||v===undefined?'Ikke målt':String(v)+suffix;
+ const lines=['WorldForge 1.9.0 Beta','Renderer: '+renderer,'Karakter: '+(model.status||'Reserve')+(model.quality?' / '+model.quality:''),'FPS (seneste aktive frames): '+display(s.fps),'P95 billedinterval: '+display(s.p95,' ms'),'CPU-tid pr. tegnet frame: '+display(s.cpu,' ms'),'Målinger: '+s.count,'Grafik: '+menuPreferences.graphics+' / '+Math.round(renderScale*100)+' %','FPS-grænse: '+(menuPreferences.fps||'Ingen'),'Canvas: '+canvas.width+' × '+canvas.height,'Draw calls: '+display(info.calls),'Trekanter: '+display(info.triangles),'Lagring: '+storage.backend,'Netværk: '+(navigator.onLine===false?'Offline':'Online (browserstatus)'),'Renderstatus: '+(betaError||'Ingen registreret renderfejl')];
+ $('betaReport').value=lines.join('\n');$('betaFPS').textContent=display(s.fps);$('betaFrameTime').textContent=display(s.p95,' ms');$('betaRenderer').textContent=renderer;
+}
 const settingsFields={menuGraphics:'graphics',menuEnvironment:'environment',menuFPS:'fps',menuShadows:'shadows',menuCamera:'camera',menuInvertY:'invertY',menuDeadZone:'deadZone',menuTouchHand:'touchHand',menuTouchSize:'touchSize',menuControls:'controls',menuKeyboard:'keyboard',menuReducedMotion:'reducedMotion',menuContrast:'contrast',menuLargeText:'largeText',menuShowFPS:'showFPS',menuSound:'sound',menuVolume:'volume'};
 const numberSettings=new Set(['fps','camera','deadZone','volume']);
 function applyMenuPreferences(v,save=false){
  const previous=menuPreferences;menuPreferences=M.accessPreferences(v);
  const graphicsChanged=previous.graphics!==menuPreferences.graphics||!save;
+ if(graphicsChanged||previous.fps!==menuPreferences.fps||previous.environment!==menuPreferences.environment||previous.shadows!==menuPreferences.shadows){nextDrawAt=0;lastSampleAt=null;betaSamples=[];}
  const envChanged=previous.environment!==menuPreferences.environment||!save;
  graphicsMode=menuPreferences.graphics;if(graphicsChanged){renderScale=graphicsMode==='performance'?.65:1;avgFrame=16.7;lastAdapt=performance.now();}
  $('graphicsMode').value=menuPreferences.graphics;$('environmentQuality').value=menuPreferences.environment;
@@ -1047,6 +1060,9 @@ $('menuResetSettings').onclick=()=>applyMenuPreferences(M.accessPreferences(),tr
 $('menuSoundTest').onclick=async()=>{if(!menuPreferences.sound||!menuPreferences.volume){$('menuSettingsStatus').textContent='Aktivér lydeffekter og skru op for lydstyrken først.';return;}armAudio();if(audioContext?.state==='suspended')try{await audioContext.resume();}catch{}if(audioContext?.state==='running'){playSfx('test',true);$('menuSettingsStatus').textContent='Afspiller testlyd.';}else $('menuSettingsStatus').textContent='Lyd er ikke tilgængelig i denne browser.';};
 $('menuReturnGame').onclick=()=>{if(mode==='play'&&!won)$('continueAdventure').click();else setMode('build');};
 $('mobileSettings').onclick=()=>openHub('settings');
+$('betaRefresh').onclick=renderBetaDiagnostics;
+$('betaReset').onclick=()=>{betaSamples=[];lastSampleAt=null;renderBetaDiagnostics();$('betaStatus').textContent='Målingerne er nulstillet. Spil igen for at indsamle nye data.';};
+$('betaCopy').onclick=async()=>{renderBetaDiagnostics();try{if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');await navigator.clipboard.writeText($('betaReport').value);$('betaStatus').textContent='Testrapport kopieret.';}catch{$('betaReport').focus();$('betaReport').select();$('betaStatus').textContent='Markér og kopiér rapporten manuelt.';}};
 $('menuFullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(app.requestFullscreen)await app.requestFullscreen();else status('Brug Tilføj til hjemmeskærm i Safari for fuld skærm.');}catch{status('Fuld skærm kunne ikke aktiveres.');}};
 function closeMobileMenu(){const wasOpen=noticePause;clearInput();noticePause=false;$('mobilePanel').hidden=true;$('mobileMenu').setAttribute('aria-expanded','false');if(wasOpen){syncQuestHUD();syncInventoryHUD();}}
 $('mobileMenu').onclick=()=>{if(!$('mobilePanel').hidden){closeMobileMenu();return;}resetCanvasInput();clearInput();noticePause=true;$('talkButton').hidden=true;syncQuestHUD();syncInventoryHUD();$('mobilePanel').hidden=false;$('mobileMenu').setAttribute('aria-expanded','true');$('mobileRoom').hidden=$('room').hidden;$('mobileRoom').textContent=$('room').textContent;};
@@ -1076,5 +1092,5 @@ $('quickScaleUp').onclick=()=>setTransform('scale',clamp(((draft||selection())?.
 $('quickDelete').onclick=deleteSelected;
 $('quickCopy').onclick=()=>{$('copyObject').onclick();if(isCompactEditor())setDrawer(null);};
 
-applyMenuPreferences(menuPreferences);world=load();currentId=recoveryLoaded?recoveredId:storage.get('wf-current-id','');dirty=recoveryLoaded;renderTools();setMode('build');openHub();saveLabel(recoveryLoaded?'Kladde gendannet':'Lokal lagring klar');requestAnimationFrame(frame);window.WFReady=true;$('bootWarning').hidden=true;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderStopped=true;clearInput();try{finishStroke();}catch{}flushRecovery();$('bootWarning').hidden=false;$('bootError').textContent='3D-grafikken mistede forbindelsen. Genindlæs siden med ?2d i adressen for reservetilstand.';});
+applyMenuPreferences(menuPreferences);world=load();currentId=recoveryLoaded?recoveredId:storage.get('wf-current-id','');dirty=recoveryLoaded;renderTools();setMode('build');openHub();saveLabel(recoveryLoaded?'Kladde gendannet':'Lokal lagring klar');requestAnimationFrame(frame);window.WFReady=true;$('bootWarning').hidden=true;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderStopped=true;betaError='context-lost';clearInput();try{finishStroke();}catch{}flushRecovery();$('bootWarning').hidden=false;$('bootError').textContent='3D-grafikken mistede forbindelsen. Genindlæs siden med ?2d i adressen for reservetilstand.';});
 })();

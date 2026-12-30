@@ -1,3 +1,9 @@
+# WorldForge 1.9.0 — Beta Foundation
+
+- Phase-locked 30/60 FPS frame scheduling, cap-aware adaptive resolution, and reduced redundant camera projection and static environment updates. Simulation remains independent of draw scheduling.
+- Local diagnostics panel reports recent active-frame FPS, P95 interval, CPU time, renderer/model state, draw calls, triangles and storage backend. No telemetry or account data transmitted. Copy report for manual testing. Real device measurements pending.
+- Prior v1.8 releases, save namespace, GLB assets and deferred character tasks retained.
+
 # WorldForge 1.8.7 — Stability & Release Candidate
 
 - Fix keyboard aliases and AZERTY action handling; avoid accidental keyboard actions while using form controls. Add bounded GLB loading and validate required clips before desktop-to-mobile fallback. Clear old animation state when switching characters.

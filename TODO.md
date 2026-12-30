@@ -29,3 +29,10 @@
 - [x] v1.8.6 – settings and accessibility (FPS cap, shadows, camera/joystick settings, keyboard layouts, touch layout, optional synthesized SFX, contrast/text/motion options; device testing pending).
 - [x] v1.8.7 – stability and release candidate (storage, input, character fallback, online and library safeguards; device acceptance pending).
 - [ ] Acceptance: iPhone Safari / installed web app, PC WebGL, offline startup, character visuals and FPS, older save migration on a real device.
+
+## v1.9 Beta (proposed sub-version plan)
+- [x] v1.9.0 – Beta foundation, stable frame pacing, local performance diagnostics and test plan (implementation; real-device measurement pending).
+- [ ] v1.9.1 – Mobile/desktop performance tuning based on measured FPS, frame intervals and observed bottlenecks.
+- [ ] v1.9.2 – Gameplay, editor and save/recovery regression fixes based on actual playtests.
+- [ ] v1.9.3 – Visual polish and compatibility audit, including known character issues where assets allow.
+- [ ] v1.9.4 – Beta acceptance and release readiness; decide whether v2.0 is ready, not automatic production release.

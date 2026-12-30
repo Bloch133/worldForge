@@ -1,3 +1,7 @@
+# WorldForge 1.9.0 Beta
+
+Current test version: https://bloch133.github.io/worldForge/v1.9.0/ . The link is published through GitHub Pages; deployment must complete before use. Local play/editor requires no account. Open Settings → Beta diagnostics after playing and copy the report for device testing. The report is local and is not transmitted automatically. See `docs/BETA-1.9.0.md` for acceptance criteria. This is a beta, not production release. The older documentation below is historical and does not describe every current feature.
+
 # WorldForge 1.2 Mobile Preview
 
 Upload filerne i ZIP-pakkens rod til samme GitHub Pages-repository som før. Spiltilstanden fylder det tilgængelige browservindue på mobil. For at spille uden Safaris adresselinje: Åbn HTTPS-siden i Safari, Del → Føj til hjemmeskærm → Åbn som webapp → Tilføj. Åbn derefter ikonet. Spilmenuen åbnes med ☰ og missionen med ⓘ. Gemte verdener er lokale til den pågældende browser/webapp; eksportér vigtige verdener som JSON før opdatering.

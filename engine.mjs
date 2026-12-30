@@ -128,7 +128,7 @@ export function create(canvas){
   function clearDressing(){for(const m of [...decor.children]){decor.remove(m);if(m.userData.ownGeometry)m.geometry.dispose();if(m.isInstancedMesh)m.dispose();}motes=null;moteData=[];}
   function instanced(geo,mat,items,transform){if(!items.length)return;const m=new THREE.InstancedMesh(geo,mat,items.length);items.forEach((v,i)=>{transform(v,i,dummy,tint);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);m.setColorAt(i,tint);});m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();m.castShadow=false;m.receiveShadow=false;decor.add(m);}
   function setEnvironment(world,T,O){
-   clearDressing();decor.visible=true;if(environmentQuality==='off')return;
+   clearDressing();lastVisualTime=null;decor.visible=true;if(environmentQuality==='off')return;
    const low=environmentQuality==='low'||(environmentQuality==='auto'&&(mobile||quality==='low'));
    const d=makeEnvironment(world,T.heightAt,T.paintWeights,O.contains,T.WATER,low);
    for(const [geo,list] of [[grassGeo,d.grass],[reedGeo,d.reeds]])instanced(geo,bladeMat,list,(v,i,t,c)=>{t.position.set(v.x,v.y-.012,v.z);t.rotation.set(0,v.rotation,0);t.scale.setScalar(v.scale);c.set(geo===reedGeo?'#9cb65b':v.tint>.5?'#b4d56e':'#81bd67');});
@@ -196,10 +196,11 @@ export function create(canvas){
   function setPreview(data,normals,valid=true){if(!data){ghost.visible=false;return;}fill(ghost.geometry,data,normals,true);ghostMaterial.color.set(valid?'#86ffd0':'#ff6767');ghost.visible=true;ghost.frustumCulled=false;}
   function setSelection(o){selectBox.visible=!!o;if(!o)return;selectBox.position.set(o.x,o.y+o.dims[2]*o.scale/2,o.z);selectBox.rotation.y=o.rotation*Math.PI/180;selectBox.scale.set(o.dims[0]*2*o.scale,o.dims[2]*o.scale,o.dims[1]*2*o.scale);}
   movingMesh.frustumCulled=false;
-  let width=0,height=0;
+  let width=0,height=0,projectionAspect=0,projectionFov=0,lastVisualTime=null;
   return {
-    setTerrain,setPaint,setHover,setPreview,setSelection,setEnvironment,setEnvironmentQuality(v){environmentQuality=v;},setReducedMotion(v){reducedMotion=!!v;},setShadows(v){shadows=shadowAllowed&&!!v;renderer.shadowMap.enabled=shadows;sun.castShadow=shadows;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;renderer.shadowMap.needsUpdate=shadows;},setDressingVisible(v){decor.visible=v;},showPreview(value){ghost.visible=value;},
+    setTerrain,setPaint,setHover,setPreview,setSelection,setEnvironment,setEnvironmentQuality(v){environmentQuality=v;},setReducedMotion(v){reducedMotion=!!v;lastVisualTime=null;},setShadows(v){shadows=shadowAllowed&&!!v;renderer.shadowMap.enabled=shadows;sun.castShadow=shadows;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;renderer.shadowMap.needsUpdate=shadows;},setDressingVisible(v){decor.visible=v;},showPreview(value){ghost.visible=value;},
     setHero(state){characters.update(state);},
+    getDiagnostics(){return {character:characters.getStatus?.()||null,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};},
     setBuild(value){builder=value;renderer.shadowMap.autoUpdate=!value;renderer.shadowMap.needsUpdate=!value;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;},
     setStatic(data,normals){fill(staticMesh.geometry,data,normals,false);renderer.shadowMap.needsUpdate=true;},
     setDynamic(data,normals){fill(movingMesh.geometry,data,normals,true);},
@@ -208,11 +209,9 @@ export function create(canvas){
       camera.position.fromArray(cam.eye);
       camera.up.set(0,1,0);
       camera.lookAt(cam.eye[0]+cam.F[0],cam.eye[1]+cam.F[1],cam.eye[2]+cam.F[2]);
-      camera.aspect=w/h;
-      camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(1/cam.focal));
-      camera.updateProjectionMatrix();
-      const visualTime=reducedMotion?0:now;textures.water.offset.set((visualTime*.000025)%1,(visualTime*.000012)%1);
-      updateDressing(visualTime);
+      const aspect=w/h,fov=THREE.MathUtils.radToDeg(2*Math.atan(1/cam.focal));
+      if(aspect!==projectionAspect||fov!==projectionFov){camera.aspect=projectionAspect=aspect;camera.fov=projectionFov=fov;camera.updateProjectionMatrix();}
+      const visualTime=reducedMotion?0:now;if(visualTime!==lastVisualTime){lastVisualTime=visualTime;textures.water.offset.set((visualTime*.000025)%1,(visualTime*.000012)%1);updateDressing(visualTime);}
       renderer.render(scene,camera);
     }
   };
