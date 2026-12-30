@@ -56,7 +56,7 @@ export function buildAdventure(id){
   world.mission='switches';const camp=checkpoint('east-camp',4.6,0);
   npc('keeper',-7,1.1,{name:'Amon',look:'merchant',greeting:'Helligdommens port er låst af en gammel guldmekanisme.',choiceA:'Hvordan åbner jeg porten?',replyA:'Find 15 guld i skatten ved ruinerne mod syd. Berør derefter kontakten ved passagen. Porten åbner efter to sekunder.',choiceB:'Hvad er min mission?',replyB:'Kryds passagen, besøg det blå checkpoint på østsiden, og kom tilbage til mig.',quest:{enabled:true,kind:'main',type:'visit',title:'Den glemte passage',description:'Find 15 guld, aktivér kontakten, og besøg checkpointet på østsiden. Vend tilbage til Amon, før du afslutter ved flaget.',target:camp,xp:85,loot:{gold:25,potion:2}}});
   chest('treasure',-5.8,2.65,{gold:15,potion:1,shield:1,weapon:'hammer'});pickup('spare',-6,-1.6,{gold:5,potion:1});
-  const sw=add('switch','switch',-3.8,0,{channel:1}),gate=add('gate','gate',0,0,{rotation:90,scale:1.65,channel:1});
+  const sw=add('switch','switch',-3.8,0,{channel:1}),gate=add('gate','gate',0,0,{rotation:90,scale:2.4,channel:1});
   add('platform','platform',5.8,-1.9);chest('east-cache',7,-2.3,{gold:35,potion:1,shield:1});foe('guardian',6.6,1.8,'guardian',3,'guard',.85);add('finish','goal',8,0);
   decor([['arch',-6,0,1.45],['ruin',-5,-2.9,1.1],['ruin',-5,4,1.3],['torch',-4.1,.95],['torch',-4.1,-.95],['arch',3.65,0,1.3],['torch',3.6,1.35],['torch',3.6,-1.35],['ruin',5.4,3.5,1.4],['rock',7.9,3.4,1.2],['ruin',6,-4,1.3],['lantern',7.1,0],['rock',-7,-3.8,1.2],['pine',-8,3.8,1.1],['rock',-4,5,1.25]]);
   intro('Den sunkne helligdom · Tal med Amon.');
