@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import * as D from '../npcs.mjs';
+import * as O from '../objects.mjs';
+const npc=O.clean({id:'guide',obj:'npc',x:0,z:0,rotation:0,scale:1,npc:{name:'Elias',look:'ranger',behavior:'patrol',greeting:'Hej!',replyA:'Svar A',replyB:'Svar B'}});
+assert.deepEqual(O.clean(JSON.parse(JSON.stringify(npc))),npc);
+assert.equal(D.view(D.begin(npc)).text,'Hej!');
+let s=D.choose(D.begin(npc),'a');assert.equal(D.view(s).text,'Svar A');
+s=D.choose(s,'back');s=D.choose(s,'b');assert.equal(D.view(s).text,'Svar B');
+assert.deepEqual(s.answers,['a','b']);assert.equal(D.choose(s,'end'),null);
+const state=D.createNPC(npc);for(let i=0;i<60;i++)D.updateNPC(npc,state,.05,()=>true);
+assert.ok(Math.abs(state.x)>.1&&Math.abs(state.x)<=1);
+assert.equal(D.nearestNPC([npc],new Map([[npc.id,state]]),{x:state.x,z:state.z,y:0},()=>0)?.id,npc.id);
+assert.equal(D.nearestNPC([npc],new Map(),{x:0,z:0,y:2},()=>0),null);
+console.log('NPC dialogue regression assertions passed.');
