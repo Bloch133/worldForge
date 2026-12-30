@@ -244,3 +244,5 @@ footer{display:flex;justify-content:space-between;gap:8px;align-items:center;col
 /* Allow desktop panels to be collapsed independently. */
 @media(min-width:1051px) and (pointer:fine){#app.creating .drawer-close{display:block}#app.creating .forge-dock #openLibrary,#app.creating .forge-dock #openInspector{display:block}#app.creating.library-collapsed .forge-library,#app.creating.inspector-collapsed .forge-inspector{display:none}#app.creating.library-collapsed .hud{left:12px}#app.creating.inspector-collapsed .camera-tools{right:12px}}
 @media(max-width:380px){#app.creating .forge-dock button span{display:none}#app.creating .forge-dock button{min-width:36px;font-size:15px}#app.creating .topbar .mode button{padding:6px}#app.creating .brand .logo{display:none}}
+
+#app.creating #bootWarning,#app.playing #bootWarning{position:absolute;z-index:100;top:calc(65px + env(safe-area-inset-top,0px));left:12px;right:12px;max-width:680px;margin:auto;border-radius:12px}#bootWarning[hidden]{display:none}#saveState,#fpsReadout{font-size:11px;color:#c5b7df}#recoverDraft{margin:8px 0}

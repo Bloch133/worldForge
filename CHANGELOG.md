@@ -1,3 +1,7 @@
+# WorldForge 1.6.5 Stability & Release Preview
+
+- IndexedDB storage, draft recovery, adaptive resolution, buffer reuse and graphics fallback.
+
 # WorldForge 1.6.4 Environment Integration Preview
 
 - Terrain-aware instanced vegetation, wind, shoreline foam, animated water, six new props and detailed environment meshes.

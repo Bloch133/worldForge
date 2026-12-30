@@ -1,8 +1,11 @@
 // Load a pinned renderer; old gameplay remains available if the dependency cannot load.
+import {createStorage} from './storage.mjs';
 import * as terrain from './terrain.mjs';
 window.WFTerrain=terrain;
 import * as objects from './objects.mjs';
 window.WFObjects=objects;
+let ls,idb;try{ls=window.localStorage;}catch{}try{idb=window.indexedDB;}catch{}
+window.WFStorage=await createStorage({idb,ls});
 const params=new URLSearchParams(location.search);
 if(!params.has('legacy')&&!params.has('2d')){
   try{
@@ -13,6 +16,7 @@ if(!params.has('legacy')&&!params.has('2d')){
 function load(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('Could not load '+src));document.body.append(s);});}
 try{
   await load('./game.js');
+  if(!window.WFReady)throw Error('Spillet kunne ikke initialiseres. Brug reservegrafik.');
   await load('./online.js');
 }catch(e){
   const n=document.getElementById('bootError');if(n)n.textContent=e.message;

@@ -30,7 +30,7 @@ export function create(canvas){
   scene.add(sun,sun.target);
   const characters=createCharacters(THREE,scene,shadows);
   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:0,side:THREE.DoubleSide});
-  const staticMesh=new THREE.Mesh(new THREE.BufferGeometry(),material);
+  const staticMesh=new THREE.Mesh(new THREE.BufferGeometry(),material);staticMesh.frustumCulled=false;
   const movingMesh=new THREE.Mesh(new THREE.BufferGeometry(),material);
   for(const m of [staticMesh,movingMesh]){m.castShadow=shadows;m.receiveShadow=shadows;scene.add(m);}
   // Each surface uses a single opaque material. Texture detail is painted into it,
@@ -143,13 +143,16 @@ export function create(canvas){
   function updateDressing(now){wind.value=now*.001;waterTime.value=now*.001;foamMat.opacity=.46+.11*Math.sin(now*.0018);if(motes&&decor.visible){const p=motes.geometry.getAttribute('position');moteData.forEach((v,i)=>p.setXYZ(i,v.x+Math.sin(now*.0008+v.phase)*.15,v.y+Math.cos(now*.001+v.phase)*.12,v.z+Math.cos(now*.0007+v.phase)*.15));p.needsUpdate=true;}}
   let builder=false;
   function setTerrain(data){
-    const geo=new THREE.BufferGeometry(),linear=new Float32Array(data.colors.length);
-    for(let i=0;i<linear.length;i++)linear[i]=srgb(data.colors[i]);
-    geo.setAttribute('position',new THREE.BufferAttribute(data.positions,3));
-    geo.setAttribute('color',new THREE.BufferAttribute(linear,3));
-    geo.setAttribute('uv',new THREE.BufferAttribute(data.uvs,2));
-    geo.setIndex(new THREE.BufferAttribute(data.indices,1));
-    geo.computeVertexNormals();geo.computeBoundingSphere();terrain.geometry.dispose();terrain.geometry=geo;
+    let geo=terrain.geometry,pos=geo.getAttribute('position');
+    if(pos&&pos.array.length===data.positions.length){
+      pos.array.set(data.positions);pos.needsUpdate=true;
+    }else{
+      const next=new THREE.BufferGeometry();
+      next.setAttribute('position',new THREE.BufferAttribute(data.positions,3).setUsage(THREE.DynamicDrawUsage));
+      next.setAttribute('uv',new THREE.BufferAttribute(data.uvs,2));next.setIndex(new THREE.BufferAttribute(data.indices,1));
+      geo.dispose();terrain.geometry=geo=next;
+    }
+    geo.computeVertexNormals();geo.computeBoundingSphere();
   }
   const cursorPoints=new Float32Array(64*3),cursorGeometry=new THREE.BufferGeometry();
   cursorGeometry.setAttribute('position',new THREE.BufferAttribute(cursorPoints,3));
@@ -166,9 +169,9 @@ export function create(canvas){
   function fill(geom,data,normalData,dynamic){
     const n=data.length/6;
     let pos=geom.getAttribute('position'),col=geom.getAttribute('color');
-    if(!pos||pos.count<n||!dynamic){
+    if(!pos||pos.count<n){
       geom.dispose();
-      const capacity=dynamic?Math.max(n,Math.ceil(n*1.25),3):n;
+      const capacity=Math.max(n,Math.ceil(n*1.15),3);
       pos=new THREE.BufferAttribute(new Float32Array(capacity*3),3);
       col=new THREE.BufferAttribute(new Float32Array(capacity*3),3);
       if(dynamic){pos.setUsage(THREE.DynamicDrawUsage);col.setUsage(THREE.DynamicDrawUsage);}
@@ -183,7 +186,7 @@ export function create(canvas){
     norm.array.set(normalData,0);
     pos.needsUpdate=col.needsUpdate=norm.needsUpdate=true;
     geom.setDrawRange(0,n);
-    if(!dynamic)geom.computeBoundingSphere();
+    // Static and dynamic combined meshes deliberately skip frustum culling.
   }
   const ghostMaterial=new THREE.MeshBasicMaterial({color:'#86ffd0',transparent:true,opacity:.43,depthWrite:false,side:THREE.DoubleSide});
   const ghost=new THREE.Mesh(new THREE.BufferGeometry(),ghostMaterial);ghost.visible=false;ghost.renderOrder=5;scene.add(ghost);
@@ -196,7 +199,7 @@ export function create(canvas){
   return {
     setTerrain,setPaint,setHover,setPreview,setSelection,setEnvironment,setEnvironmentQuality(v){environmentQuality=v;},setDressingVisible(v){decor.visible=v;},showPreview(value){ghost.visible=value;},
     setHero(state){characters.update(state);},
-    setBuild(value){builder=value;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;},
+    setBuild(value){builder=value;renderer.shadowMap.autoUpdate=!value;renderer.shadowMap.needsUpdate=!value;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;},
     setStatic(data,normals){fill(staticMesh.geometry,data,normals,false);},
     setDynamic(data,normals){fill(movingMesh.geometry,data,normals,true);},
     draw(cam,w,h,now=0){
