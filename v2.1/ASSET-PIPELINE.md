@@ -1,0 +1,3 @@
+# WorldForge 2.1 – Textured Assets (integration preview)
+
+15 individually isolated concept references were created from the approved art sheets. Runway GLB generation was submitted for all 15. The initial version contains the import pipeline and a manifest with pending tasks; models are not bundled until finished GLBs are retrieved and uploaded. The game retains the v2.0 procedural renderer when assets are absent. Existing character, weapons, movement, collision, saves and editor remain unchanged. The importer batches static meshes, grounds/scales models, and preserves crystal bobbing and collection. This is a staged integration, not a fully validated art replacement.

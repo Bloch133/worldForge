@@ -1,0 +1,3 @@
+# WorldForge v2.1 world assets
+
+Each GLB is imported at runtime only if `manifest.json` marks it `ready`. Place verified, textured, standalone GLB files in this directory using the exact filenames in the manifest and mark their status `ready`. The 15 Runway generation task IDs are recorded for retrieval. The importer grounds the model, fits its proportions to the legacy dimensions, instances static meshes by part, and preserves procedural fallback until the files load. No temporary signed generation URLs belong in this repository. Bridge walking surface, portal aperture, torch placement, front orientation and mobile FPS require visual testing. Preview ghosts currently use the legacy geometry.

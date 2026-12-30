@@ -1,0 +1,3 @@
+# WorldForge 2.0 – Visual Remake
+
+Based on v1.9.4. Hero GLBs, weapons, animation, physics, world formats and controls are retained. The world assets are reusable procedural 3D meshes, not new external GLB files. New chamfered geometry for architecture, fence, block, arch, props, platforms and chest, rebuilt trees, pine, rocks and crystals, plus NPC clothing/facial details and guardian, hunter and slime details. Portal, spring and switch now have additional geometry. Terrain palette refined. Existing batch renderer, LOD and fallback rendering remain; tiny bevels are omitted on coarse-pointer devices. Browser and mobile performance testing remain necessary; more unique authored models and textures can follow after visual feedback.

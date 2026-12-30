@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "models": {
+    "tree": {
+      "file": "tree.glb",
+      "status": "pending",
+      "taskId": "f10d265b-417f-4c2b-b66b-29fcc8142261"
+    },
+    "pine": {
+      "file": "pine.glb",
+      "status": "pending",
+      "taskId": "105e1d45-0f45-44bf-9879-bf0cd3594a02"
+    },
+    "rock": {
+      "file": "rock.glb",
+      "status": "pending",
+      "taskId": "3e8042e0-1538-4c05-9b59-d4f19eeb3b28"
+    },
+    "bush": {
+      "file": "bush.glb",
+      "status": "pending",
+      "taskId": "f6b9483a-166c-4308-bd23-1e386a1393b1"
+    },
+    "flower": {
+      "file": "flower.glb",
+      "status": "pending",
+      "taskId": "d3671631-eed2-4a40-9838-2fa830099bd6"
+    },
+    "mushroom": {
+      "file": "mushroom.glb",
+      "status": "pending",
+      "taskId": "034d1204-5df3-4fed-8600-ed567523be84"
+    },
+    "house": {
+      "file": "house.glb",
+      "status": "pending",
+      "taskId": "02e68208-2065-4ce9-9c46-6f9e15f993f6"
+    },
+    "bridge": {
+      "file": "bridge.glb",
+      "status": "pending",
+      "taskId": "db9c75a3-d2bd-4a4b-9460-9ea433b2f045"
+    },
+    "fence": {
+      "file": "fence.glb",
+      "status": "pending",
+      "taskId": "86e3cd40-d10f-4f52-b21e-9aef9f9f4c0b"
+    },
+    "portal": {
+      "file": "portal.glb",
+      "status": "pending",
+      "taskId": "1d8e4dd3-d8ed-4bf4-ae52-d4cd65167257"
+    },
+    "torch": {
+      "file": "torch.glb",
+      "status": "pending",
+      "taskId": "35a9a0ab-3f58-47b4-8606-dc79e96df6ed"
+    },
+    "lantern": {
+      "file": "lantern.glb",
+      "status": "pending",
+      "taskId": "e8a10626-11b9-45b3-9596-dac5786e77e3"
+    },
+    "barrel": {
+      "file": "barrel.glb",
+      "status": "pending",
+      "taskId": "887788ec-a9a9-4960-a3bd-0afed7ed5674"
+    },
+    "stall": {
+      "file": "stall.glb",
+      "status": "pending",
+      "taskId": "8d6a8f3d-0987-416a-9ba9-2bf363d0e209"
+    },
+    "crystal": {
+      "file": "crystal.glb",
+      "status": "pending",
+      "taskId": "e8b97b3b-79e7-4bce-82e6-54e1682e6e08"
+    }
+  }
+}
