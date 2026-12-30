@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import * as I from '../inventory.mjs';
+import * as O from '../objects.mjs';
+const bag=I.createInventory('sword',false);
+assert.equal(I.equip(bag,'hammer'),false);
+I.grant(bag,{gold:35,potion:2,shield:2,weapon:'hammer'});
+assert.equal(bag.gold,35);assert.equal(I.equip(bag,'hammer'),true);
+assert.equal(I.grant(bag,{weapon:'hammer'}).hammer,0);
+assert.equal(I.usePotion(bag,3).used,false);assert.equal(bag.potion,2);
+assert.equal(I.usePotion(bag,2).health,3);assert.equal(bag.potion,1);
+assert.deepEqual(I.absorb(bag,2),{damage:1,blocked:true});
+assert.equal(bag.shield,1);
+const chest=O.clean({id:'c',obj:'chest',x:0,z:0,rotation:0,scale:1});
+assert.equal(chest.loot.heal,1);
+assert.deepEqual(O.clean(JSON.parse(JSON.stringify(chest))),chest);
+const npc=O.clean({id:'n',obj:'npc',x:0,z:0,rotation:0,scale:1,npc:{quest:{enabled:true,loot:{gold:20}}}});
+assert.equal(npc.npc.quest.loot.gold,20);
+console.log('Inventory regression assertions passed.');
