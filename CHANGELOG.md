@@ -1,3 +1,7 @@
+# WorldForge 1.6.6 World Scale
+
+- Smaller characters, scale-aware controls/camera and isolated previous-save migration.
+
 # WorldForge 1.6.5 Stability & Release Preview
 
 - IndexedDB storage, draft recovery, adaptive resolution, buffer reuse and graphics fallback.

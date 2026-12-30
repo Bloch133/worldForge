@@ -17,7 +17,7 @@ export function create(canvas){
   const scene=new THREE.Scene();
   scene.background=new THREE.Color('#a9def8');
   scene.fog=new THREE.Fog('#b9e5f7',29,86);
-  const camera=new THREE.PerspectiveCamera(42,1,.45,140);
+  const camera=new THREE.PerspectiveCamera(42,1,.2,140);
   scene.add(new THREE.HemisphereLight('#e7f5ff','#abb88e',2.0));
   const sun=new THREE.DirectionalLight('#ffefd1',2.65);
   sun.position.set(-16,30,19);sun.target.position.set(0,0,0);

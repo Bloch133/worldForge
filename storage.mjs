@@ -1,23 +1,25 @@
-// v1.6.5: version-isolated durable storage. One atomic envelope per transaction.
+// v1.6.6: version-isolated durable storage. One atomic envelope per transaction.
 // IndexedDB is preferred; a bounded localStorage fallback remains available.
-const KEY='worldforge165:state',DB='worldforge-165',STORE='saves';
+const KEY='worldforge166:state',DB='worldforge-166',STORE='saves';
 export function readLegacy(ls,key,def=null){
  for(const prefix of ['worldforge164:','worldforge163:','worldforge162:','worldforge161:','worldforge160:','worldforge15:','worldforge14:','worldforge13:','']){
   try{const s=ls?.getItem(prefix+key);if(s!==null&&s!==undefined){const v=JSON.parse(s);if(v!==null)return v;}}catch{}
  }return def;
 }
 function envelope(v){return v&&typeof v==='object'&&Number.isFinite(v.updated)&&v.values&&typeof v.values==='object'&&!Array.isArray(v.values)?v:null;}
-function readLocal(ls){try{return envelope(JSON.parse(ls?.getItem(KEY)||'null'));}catch{return null;}}
-function openDB(idb,timeout=1800){
+function readLocal(ls,key=KEY){try{return envelope(JSON.parse(ls?.getItem(key)||'null'));}catch{return null;}}
+function openDB(idb,timeout=1800,name=DB,readOnly=false){
  return new Promise(resolve=>{if(!idb){resolve(null);return;}let settled=false;let timer=setTimeout(()=>{settled=true;resolve(null);},timeout);
-  try{const req=idb.open(DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE);};req.onsuccess=()=>{if(settled){req.result.close();return;}settled=true;clearTimeout(timer);resolve(req.result);};req.onerror=req.onblocked=()=>{if(!settled){settled=true;clearTimeout(timer);resolve(null);}};}catch{clearTimeout(timer);resolve(null);}
+  try{const req=readOnly?idb.open(name):idb.open(name,1);req.onupgradeneeded=()=>{if(readOnly){req.transaction.abort();return;}if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE);};req.onsuccess=()=>{if(settled){req.result.close();return;}settled=true;clearTimeout(timer);resolve(req.result);};req.onerror=req.onblocked=()=>{if(!settled){settled=true;clearTimeout(timer);resolve(null);}};}catch{clearTimeout(timer);resolve(null);}
  });
 }
 function readDB(db){return new Promise(resolve=>{if(!db){resolve({ok:false,state:null});return;}let timer=setTimeout(()=>resolve({ok:false,state:null}),1200);try{const req=db.transaction(STORE,'readonly').objectStore(STORE).get('state');req.onsuccess=()=>{clearTimeout(timer);const state=envelope(req.result);resolve({ok:req.result===undefined||!!state,state});};req.onerror=()=>{clearTimeout(timer);resolve({ok:false,state:null});};}catch{clearTimeout(timer);resolve({ok:false,state:null});}});}
 function writeDB(db,state){return new Promise(resolve=>{if(!db){resolve(false);return;}try{const tx=db.transaction(STORE,'readwrite');tx.oncomplete=()=>resolve(true);tx.onabort=tx.onerror=()=>resolve(false);tx.objectStore(STORE).put(state,'state');}catch{resolve(false);}});}
 export async function createStorage({idb,ls}={}){
  let db=await openDB(idb);const result=await readDB(db),disk=result.state,local=readLocal(ls);if(db&&!result.ok){db.close();db=null;}
- let state=(local&&(!disk||local.updated>disk.updated)?local:disk)||{updated:0,values:{}};
+ let state=local&&(!disk||local.updated>disk.updated)?local:disk;
+ if(!state){const prior=await openDB(idb,1800,'worldforge-165',true),previous=await readDB(prior),priorLocal=readLocal(ls,'worldforge165:state');if(prior)prior.close();state=priorLocal&&(!previous.state||priorLocal.updated>previous.state.updated)?priorLocal:previous.state;}
+ state=state||{updated:0,values:{}};
  let queue=Promise.resolve(),backend=db?'IndexedDB':'lokal lagring';
  const api={
   get(key,def=null){if(Object.prototype.hasOwnProperty.call(state.values,key))return state.values[key];return readLegacy(ls,key,def);},

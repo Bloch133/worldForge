@@ -104,7 +104,8 @@ export function createCharacters(T,scene,shadows){
     phase+=dt*(4+speed*8);
     const stride=Math.sin(phase)*.72*speed;
     const bob=Math.abs(Math.sin(phase))*speed*.034+Math.sin(now*.003)*.009;
-    root.scale.set(1,landing?.93:1,1);
+    const size=[.5,.7,1].includes(w.heroScale)?w.heroScale:.5;
+    root.scale.set(size,size*(landing?.93:1),size);
     body.position.y=.52+(airborne?.025:landing?-.035:bob);
     body.rotation.x=airborne?-.13:speed*.12;
     body.rotation.z=speed*Math.sin(phase)*.045;
