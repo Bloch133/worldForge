@@ -272,9 +272,10 @@ function appendBackground(){
 function rebuild(objectsOnly=false){if(!objectsOnly||!engine)flatGround=null;if(!gl)return;mesh=[];meshNormals=[];terrainSurfaces=[];const ground=objectsOnly&&engine?null:T.makeMesh(world,!engine);if(!engine){heightMeshLegacy(ground);box(0,WATER-.059,0,120,.06,120,'5dc2de');}appendBackground();if(!engine)for(let z=-H;z<=H;z++)for(let x=-H;x<=H;x++){let y=T.heightAt(world,x,z);if(y>WATER+.10&&T.dominantMaterial(world,x,z)==='grass'&&!O.nearest(world.placed,x,z,.05)&&Math.abs(Math.sin(x*13.7+z*28.3))>.90){for(let k=0;k<3;k++)cone(x-.28+k*.18,T.heightAt(world,x-.28+k*.18,z+.27),z+.27,.045,.18,k%2?'baf47a':'9fe26e',4);if(Math.abs(Math.cos(x*9+z*5))>.94)shrub(x+.14,y,z-.14);}}for(const o of world.placed)appendStaticObject(o);if(mode==='build')flag(world.spawn.x,T.heightAt(world,world.spawn.x,world.spawn.z),world.spawn.z,'67d8ff');const a=new Float32Array(mesh);staticCount=a.length/6;if(engine){engine.setStatic(a,new Float32Array(meshNormals));if(ground){engine.setTerrain(ground);engine.setPaint(T.paintBuffers(world));engine.setEnvironment(world,T,O);}engine.setBuild(mode==='build');return;}gl.bindBuffer(gl.ARRAY_BUFFER,staticBuf);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);}
 function drawBuffer(b,n){gl.bindBuffer(gl.ARRAY_BUFFER,b);attrs.forEach((v,i)=>{gl.enableVertexAttribArray(v);gl.vertexAttribPointer(v,3,gl.FLOAT,false,24,i*12);});gl.drawArrays(gl.TRIANGLES,0,n);}
 const V=window.WFCamera;
-let editorView=null,followTarget=null,followDistance=null,followTime=null;
+let editorView=null,followTarget=null,followDistance=null,followTime=null,movementYaw=null,manualZoomUntil=0;
 const CAMERA_SOLID=new Set(['tree','pine','rock','house','fence','portal','barrel','stall','ruin','block','gate']);
-function resetFollow(){followTarget=followDistance=followTime=null;}
+function resetFollow(){followTarget=followDistance=followTime=movementYaw=null;manualZoomUntil=0;}
+function manualOrbit(){return mode==='play'&&!flat&&canvasPointers.size>0;}
 function cameraPitch(v){return mode==='play'&&!flat?clamp(v,...V.PLAY_TILT):clamp(v,.25,1.35);}
 function cameraZoom(v){return mode==='play'&&!flat?clamp(v,...V.PLAY_ZOOM):clamp(v,.35,2.1);}
 function camera(now=performance.now(),aspect=canvas.width/Math.max(1,canvas.height)){
@@ -284,6 +285,8 @@ function camera(now=performance.now(),aspect=canvas.width/Math.max(1,canvas.heig
   eye=add(target,[Math.sin(yaw)*Math.cos(pitch)*r,Math.sin(pitch)*r,Math.cos(yaw)*Math.cos(pitch)*r]);focal=1.75;
  }else{
   const dt=followTime===null?Infinity:(now-followTime)/1000;followTime=now;
+  const view=V.followOrbit({yaw,pitch,zoom},player.dir,dt,manualOrbit()||now<manualZoomUntil);
+  ({yaw,pitch,zoom}=view);
   const pose=V.thirdPersonPose({...player,scale:world.heroScale,yaw,pitch,zoom,aspect});
   const smoothed=V.cameraFollow(followTarget,pose.target,dt);
   followTarget=smoothed;
@@ -336,7 +339,7 @@ function resetStick(){
   stickKnob.style.transform='translate(-50%,-50%)';joystick.classList.remove('engaged');
   if(id!==null)try{if(joystick.hasPointerCapture(id))joystick.releasePointerCapture(id);}catch{}
 }
-function clearInput(){pressedMovement.clear();held={};resetStick();if(player){player.walk=false;player.speed=0;}}
+function clearInput(){pressedMovement.clear();held={};movementYaw=null;resetStick();if(player){player.walk=false;player.speed=0;}}
 function updateStick(e){
   const r=joystick.getBoundingClientRect(),radius=Math.max(1,Math.min(r.width,r.height)*.34);
   const dx=e.clientX-r.left-r.width/2,dz=e.clientY-r.top-r.height/2;
@@ -520,7 +523,7 @@ function tickLogic(dt){
  if(logicUntil&&elapsed>=logicUntil){$('logicToast').hidden=true;logicUntil=0;}
  if(refresh)rebuild(true);if(update)sync();
 }
-function physics(dt){if(mode!=='play'||won||noticePause||dialogSession||questOpen||inventoryOpen||!$('hubPanel').hidden)return;elapsed+=dt;tickLogic(dt);if(world.mission==='time'&&elapsed>=60){won=true;clearInput();$('talkButton').hidden=true;syncStats();syncQuestHUD();syncInventoryHUD();$('noticeText').textContent='Tiden er gået! Prøv igen.';$('notice').hidden=false;return;}player.immune=Math.max(0,player.immune-dt);const tune=S.tuning(world.heroScale),input=moveVector(held,stick),dx=input.x,dz=input.z;const vx=(dx*Math.cos(yaw)+dz*Math.sin(yaw))*tune.speed*dt,vz=(-dx*Math.sin(yaw)+dz*Math.cos(yaw))*tune.speed*dt;const ox=player.x,oz=player.z;if(canMove(player.x+vx,player.z))player.x+=vx;if(canMove(player.x,player.z+vz))player.z+=vz;player.speed=Math.min(1,Math.hypot(player.x-ox,player.z-oz)/Math.max(.00001,tune.speed*dt));player.walk=player.speed>.025;if(Math.hypot(dx,dz)>.025){const target=Math.atan2(vx,vz);const diff=Math.atan2(Math.sin(target-player.dir),Math.cos(target-player.dir));player.dir+=diff*Math.min(1,dt*15);}player.vy-=13*dt;player.y+=player.vy*dt;let f=terrainFloor(player.x,player.z);const wasGrounded=player.grounded;player.grounded=false;if(player.y<=f||(wasGrounded&&player.vy<=0&&player.y-f<.15)){player.y=f;if(!wasGrounded&&player.vy<-2)player.landUntil=performance.now()+280;player.vy=0;player.grounded=true;}if(player.y<WATER-.26){hurt('Du faldt i vandet – tilbage til checkpoint.',true);return;}tickNPCs(dt);if(tickEnemies(dt))return;for(const t of world.placed){
+function physics(dt){if(mode!=='play'||won||noticePause||dialogSession||questOpen||inventoryOpen||!$('hubPanel').hidden)return;elapsed+=dt;tickLogic(dt);if(world.mission==='time'&&elapsed>=60){won=true;clearInput();$('talkButton').hidden=true;syncStats();syncQuestHUD();syncInventoryHUD();$('noticeText').textContent='Tiden er gået! Prøv igen.';$('notice').hidden=false;return;}player.immune=Math.max(0,player.immune-dt);const tune=S.tuning(world.heroScale),input=moveVector(held,stick),dx=input.x,dz=input.z;movementYaw=flat?null:V.movementReference(movementYaw,yaw,Math.hypot(dx,dz),manualOrbit());const moveYaw=movementYaw??yaw;const vx=(dx*Math.cos(moveYaw)+dz*Math.sin(moveYaw))*tune.speed*dt,vz=(-dx*Math.sin(moveYaw)+dz*Math.cos(moveYaw))*tune.speed*dt;const ox=player.x,oz=player.z;if(canMove(player.x+vx,player.z))player.x+=vx;if(canMove(player.x,player.z+vz))player.z+=vz;player.speed=Math.min(1,Math.hypot(player.x-ox,player.z-oz)/Math.max(.00001,tune.speed*dt));player.walk=player.speed>.025;if(Math.hypot(dx,dz)>.025){const target=Math.atan2(vx,vz);const diff=Math.atan2(Math.sin(target-player.dir),Math.cos(target-player.dir));player.dir+=diff*Math.min(1,dt*15);}player.vy-=13*dt;player.y+=player.vy*dt;let f=terrainFloor(player.x,player.z);const wasGrounded=player.grounded;player.grounded=false;if(player.y<=f||(wasGrounded&&player.vy<=0&&player.y-f<.15)){player.y=f;if(!wasGrounded&&player.vy<-2)player.landUntil=performance.now()+280;player.vy=0;player.grounded=true;}if(player.y<WATER-.26){hurt('Du faldt i vandet – tilbage til checkpoint.',true);return;}tickNPCs(dt);if(tickEnemies(dt))return;for(const t of world.placed){
  if(t.obj==='enemy')continue;
  const {x,z,id:k}=t,base=objectY(t),s=t.scale;
  const near=O.contains(t,player.x,player.z,tune.interactionPad);
@@ -817,7 +820,7 @@ function endPointer(ev,cancel){
 canvas.addEventListener('pointerup',e=>endPointer(e,false));
 for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>endPointer(e,true));
 canvas.addEventListener('pointerleave',()=>{if(!stroke)hover=null;});
-canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=cameraZoom(zoom+Math.sign(e.deltaY)*.10);},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=cameraZoom(zoom+Math.sign(e.deltaY)*.10);if(mode==='play'&&!flat)manualZoomUntil=performance.now()+450;},{passive:false});
 window.addEventListener('blur',resetCanvasInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetCanvasInput();});
 
@@ -1054,7 +1057,7 @@ function renderMenuHome(){
 function renderBetaDiagnostics(){
  const s=R.frameSummary(betaSamples),renderer=engine?'Three.js 3D':flat?'2D-reserve':'WebGL-reserve',info=engine?.getDiagnostics?.()||{},model=info.character||{};
  const display=(v,suffix='')=>v===null||v===undefined?'Ikke målt':String(v)+suffix;
- const lines=['WorldForge 1.9.3.1 Beta','Renderer: '+renderer,'Lysprofil: '+(info.visual||'Reservegrafik'),'Karakter: '+(model.status||'Reserve')+(model.quality?' / '+model.quality:''),'Animation: '+(model.animation||'Reserve'),'Kamera: '+(flat?'2D':mode==='play'?'Tredjeperson':'Editor'),'FPS (seneste aktive frames): '+display(s.fps),'P95 billedinterval: '+display(s.p95,' ms'),'CPU-tid pr. tegnet frame: '+display(s.cpu,' ms'),'Målinger: '+s.count,'Grafik: '+menuPreferences.graphics+' / '+Math.round(renderScale*100)+' %','FPS-grænse: '+(menuPreferences.fps||'Ingen'),'Canvas: '+canvas.width+' × '+canvas.height+' ('+(canvas.width*canvas.height).toLocaleString('da-DK')+' pixels)','Genbrugte kuglegrundformer: '+sphereTemplates.size,'Dynamiske objekter tegnet: '+(flat?'Ikke målt':dynamicDrawn),'Skjulte/indsamlede objekter sprunget over: '+(flat?'Ikke målt':dynamicSkipped),'Draw calls: '+display(info.calls),'Trekanter: '+display(info.triangles),'Lagring: '+storage.backend,'Netværk: '+(navigator.onLine===false?'Offline':'Online (browserstatus)'),'Renderstatus: '+(betaError||'Ingen registreret renderfejl')];
+ const lines=['WorldForge 1.9.3.1 Beta','Renderer: '+renderer,'Lysprofil: '+(info.visual||'Reservegrafik'),'Karakter: '+(model.status||'Reserve')+(model.quality?' / '+model.quality:''),'Animation: '+(model.animation||'Reserve'),'Kamera: '+(flat?'2D':mode==='play'?'Tredjeperson · Auto-follow R2':'Editor'),'FPS (seneste aktive frames): '+display(s.fps),'P95 billedinterval: '+display(s.p95,' ms'),'CPU-tid pr. tegnet frame: '+display(s.cpu,' ms'),'Målinger: '+s.count,'Grafik: '+menuPreferences.graphics+' / '+Math.round(renderScale*100)+' %','FPS-grænse: '+(menuPreferences.fps||'Ingen'),'Canvas: '+canvas.width+' × '+canvas.height+' ('+(canvas.width*canvas.height).toLocaleString('da-DK')+' pixels)','Genbrugte kuglegrundformer: '+sphereTemplates.size,'Dynamiske objekter tegnet: '+(flat?'Ikke målt':dynamicDrawn),'Skjulte/indsamlede objekter sprunget over: '+(flat?'Ikke målt':dynamicSkipped),'Draw calls: '+display(info.calls),'Trekanter: '+display(info.triangles),'Lagring: '+storage.backend,'Netværk: '+(navigator.onLine===false?'Offline':'Online (browserstatus)'),'Renderstatus: '+(betaError||'Ingen registreret renderfejl')];
  $('betaReport').value=lines.join('\n');$('betaFPS').textContent=display(s.fps);$('betaFrameTime').textContent=display(s.p95,' ms');$('betaRenderer').textContent=renderer;
 }
 const settingsFields={menuVisual:'visual',menuGraphics:'graphics',menuEnvironment:'environment',menuFPS:'fps',menuShadows:'shadows',menuCamera:'camera',menuInvertY:'invertY',menuDeadZone:'deadZone',menuTouchHand:'touchHand',menuTouchSize:'touchSize',menuControls:'controls',menuKeyboard:'keyboard',menuReducedMotion:'reducedMotion',menuContrast:'contrast',menuLargeText:'largeText',menuShowFPS:'showFPS',menuSound:'sound',menuVolume:'volume'};
