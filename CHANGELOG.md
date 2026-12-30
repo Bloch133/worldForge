@@ -1,6 +1,6 @@
 # WorldForge 1.4 Environment Preview
 
-- Separate textured terrain, exact picking and builder cursor; five ground materials; revised procedural environment assets and animated water.
+- Separate textured terrain, exact picking and builder cursor; six ground materials; revised procedural environment assets and animated water.
 - Visual device testing pending.
 
 # WorldForge 1.3 Engine Foundation Preview

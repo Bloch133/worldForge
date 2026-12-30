@@ -36,7 +36,7 @@ export function create(canvas){
     const c=document.createElement('canvas');c.width=c.height=128;
     const g=c.getContext('2d');let seed=173+kind.charCodeAt(0)*31;
     const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-    const palette={grass:['#79b84d','#92ca5b','#609d3e'],dirt:['#ce9e6d','#e2b580','#a97b52'],sand:['#edd399','#f5e1b5','#d8b67e'],stone:['#a7afbd','#d0d5df','#7c8798'],water:['#36add9','#78daf2','#238fc7']};
+    const palette={grass:['#79b84d','#92ca5b','#609d3e'],dirt:['#ce9e6d','#e2b580','#a97b52'],sand:['#edd399','#f5e1b5','#d8b67e'],stone:['#a7afbd','#d0d5df','#7c8798'],water:['#36add9','#78daf2','#238fc7'],snow:['#e7f2f8','#f9fdff','#bacfdc']};
     const [base,hi,lo]=palette[kind];g.fillStyle=base;g.fillRect(0,0,128,128);
     function wrap(x,y,draw){for(const dx of [-128,0,128])for(const dy of [-128,0,128])draw(x+dx,y+dy);}
     if(kind==='stone'){
@@ -55,7 +55,7 @@ export function create(canvas){
     }
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
   }
-  const groundKinds=['grass','dirt','sand','stone','water'];
+  const groundKinds=['grass','dirt','sand','stone','water','snow'];
   const textures=Object.fromEntries(groundKinds.map(k=>[k,makeTexture(k)]));
   const groundMaterials=groundKinds.map(k=>new THREE.MeshStandardMaterial({map:textures[k],roughness:k==='water'?.32:.93,metalness:0,side:THREE.FrontSide,transparent:false,depthWrite:true}));
   const terrain=new THREE.Mesh(new THREE.BufferGeometry(),groundMaterials);
