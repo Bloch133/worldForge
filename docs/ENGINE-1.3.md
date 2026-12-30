@@ -18,3 +18,5 @@ This is the first remake milestone, not the finished visual remake.
 5. Compare landscape and portrait on iPhone Safari; check menu/mission overlays.
 6. Verify `?legacy`, `?2d` and `?quality=low`.
 7. Verify old worlds still load unchanged.
+
+- Smooth analytical normals on rounded shapes; correct outward wall normals; preview saves use isolated keys and read existing 1.2 saves as a fallback.

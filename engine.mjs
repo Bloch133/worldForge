@@ -32,7 +32,7 @@ export function create(canvas){
   for(const m of [staticMesh,movingMesh]){m.castShadow=shadows;m.receiveShadow=shadows;scene.add(m);}
   // Convert the prototype's sRGB color data to linear values once per vertex.
   const srgb=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);
-  function fill(geom,data,dynamic){
+  function fill(geom,data,normalData,dynamic){
     const n=data.length/6;
     let pos=geom.getAttribute('position'),col=geom.getAttribute('color');
     if(!pos||pos.count<n||!dynamic){
@@ -48,9 +48,8 @@ export function create(canvas){
     }
     const p=pos.array,c=col.array,norm=geom.getAttribute('normal');
     for(let i=0,j=0;i<data.length;i+=6,j+=3){p[j]=data[i];p[j+1]=data[i+1];p[j+2]=data[i+2];c[j]=srgb(data[i+3]);c[j+1]=srgb(data[i+4]);c[j+2]=srgb(data[i+5]);}
-    // Flat normals for architecture, with higher-resolution rounded shapes from the game.
-    const a=norm.array;
-    for(let j=0;j<n*3;j+=9){const ux=p[j+3]-p[j],uy=p[j+4]-p[j+1],uz=p[j+5]-p[j+2],vx=p[j+6]-p[j],vy=p[j+7]-p[j+1],vz=p[j+8]-p[j+2];let x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;const l=Math.hypot(x,y,z)||1;x/=l;y/=l;z/=l;for(let k=0;k<9;k+=3){a[j+k]=x;a[j+k+1]=y;a[j+k+2]=z;}}
+    // Explicit smooth ellipsoid normals; architecture retains hard edges.
+    norm.array.set(normalData,0);
     pos.needsUpdate=col.needsUpdate=norm.needsUpdate=true;
     geom.setDrawRange(0,n);
     if(!dynamic)geom.computeBoundingSphere();
@@ -58,8 +57,8 @@ export function create(canvas){
   movingMesh.frustumCulled=false;
   let width=0,height=0;
   return {
-    setStatic(data){fill(staticMesh.geometry,data,false);},
-    setDynamic(data){fill(movingMesh.geometry,data,true);},
+    setStatic(data,normals){fill(staticMesh.geometry,data,normals,false);},
+    setDynamic(data,normals){fill(movingMesh.geometry,data,normals,true);},
     draw(cam,w,h){
       if(w!==width||h!==height){renderer.setSize(w,h,false);width=w;height=h;}
       camera.position.fromArray(cam.eye);
