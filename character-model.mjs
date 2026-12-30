@@ -5,7 +5,10 @@ const LOADER='https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GL
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const MODEL_VERSION='4.1';
 export const LEGACY_HERO_HEIGHT=1.55; // keep the existing world scale, not a 1.8-unit hero
-const MANUAL=new Set(['Attack','Jump','Fall','Land','Build']);
+const ATTACKS=['Attack','Attack2','Attack3'];
+const MANUAL=new Set([...ATTACKS,'Jump','Fall','Land','Build']);
+const isAttack=name=>ATTACKS.includes(name);
+export function attackClip(index){return ATTACKS[((Number.isInteger(index)?index:0)%3+3)%3];}
 export function supportsAppearance(w={}){
   w=w||{};
   // The texture atlas is baked. Do not silently pretend other colors are supported.
@@ -23,11 +26,11 @@ export function chooseAnimation(s){
     const scale=[.5,.7,1].includes(s.world?.heroScale)?s.world.heroScale:.5;
     const vy=Number(s.vy)||0;
     const launch=5.4+.8*scale;
-    if(vy<-.15)return {name:'Fall',progress:clamp(-vy/launch)};
-    return {name:'Jump',progress:clamp((1-vy/launch)/2,.07,.53)};
+    if(vy<0)return {name:'Fall',progress:clamp(-vy/launch)};
+    return {name:'Jump',progress:clamp(1-vy/launch)};
   }
-  if(Number.isFinite(s.attackProgress)&&s.attackProgress>=0&&s.attackProgress<1)return {name:'Attack',progress:s.attackProgress};
-  if((s.landUntil||0)>now)return {name:'Land',progress:clamp(1-(s.landUntil-now)/160)};
+  if(Number.isFinite(s.attackProgress)&&s.attackProgress>=0&&s.attackProgress<1)return {name:attackClip(s.attackIndex),progress:s.attackProgress};
+  if((s.landUntil||0)>now)return {name:'Land',progress:clamp(1-(s.landUntil-now)/(s.landDuration||280))};
   if(s.sprint===true&&speed>.75)return {name:'Sprint',rate:1.05};
   if(speed>.65)return {name:'Run',rate:.75+.40*speed};
   if(speed>.035)return {name:'Walk',rate:.65+.7*speed};
@@ -56,7 +59,7 @@ export function approachWeights(from,target,dt,tau=.09){
 export function layerTargets(s){
   const next=chooseAnimation(s),gait=gaitWeights(s.mode==='build'?0:s.speed,s.sprint===true);
   const all=['Jump','Fall','Land','Build'].includes(next.name)?new Map([[next.name,1]]):gait;
-  return {next,lower:all,upper:next.name==='Attack'?new Map([['Attack',1]]):all};
+  return {next,lower:all,upper:isAttack(next.name)?new Map([[next.name,1]]):all};
 }
 function prepareLayers(T,model,mixer,clips){
   // Sparse clips need explicit rest channels to avoid inheriting another pose.
@@ -76,7 +79,7 @@ function prepareLayers(T,model,mixer,clips){
       parts[layer].push(authored.get(name)?.clone()||new Track(name,[0,clip.duration],[...c.rest,...c.rest]));
     }
     for(const key of ['upper','lower']){
-      if(key==='lower'&&clip.name==='Attack')continue;
+      if(key==='lower'&&isAttack(clip.name))continue;
       if(!parts[key].length)throw new Error('Missing '+key+' body channels');
       const part=new T.AnimationClip(clip.name+'_'+key,clip.duration,parts[key]);
       const action=mixer.clipAction(part);
@@ -142,7 +145,7 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
       mixer=new T.AnimationMixer(model);
       const clips=config.params.has('originalClips')?gltf.animations:enhancedClips(T,model,gltf.animations);
       // Original-clips mode retains the new state machine using source aliases.
-      if(config.params.has('originalClips')){const jump=clips.find(c=>c.name==='Jump').clone(),run=clips.find(c=>c.name==='Run').clone();jump.name='Fall';run.name='Sprint';clips.push(jump,run);}
+      if(config.params.has('originalClips')){const jump=clips.find(c=>c.name==='Jump').clone(),run=clips.find(c=>c.name==='Run').clone();jump.name='Fall';run.name='Sprint';const a2=clips.find(c=>c.name==='Attack').clone(),a3=a2.clone();a2.name='Attack2';a3.name='Attack3';clips.push(jump,run,a2,a3);}
       layers=prepareLayers(T,model,mixer,clips);
       if(!required.every(k=>layers.upper.actions.has(k)&&(k==='Attack'||layers.lower.actions.has(k))))throw new Error('Missing WorldForge animation clips');
       chest=model.getObjectByName('Chest');
@@ -171,8 +174,7 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
       const scale=[.5,.7,1].includes(s.world?.heroScale)?s.world.heroScale:.5;
       root.scale.setScalar(scale*LEGACY_HERO_HEIGHT/1.8);
       const {next,lower,upper}=layerTargets(s);
-      animation=next.name==='Attack'?(s.speed>.035?'Attack + locomotion':'Attack'):
-        next.name;
+      animation=isAttack(next.name)?next.name+(s.speed>.035?' + locomotion':''):next.name;
       const speed=s.mode==='build'?0:clamp(Number(s.speed)||0);
       if(!discontinuity){
         // Walk/run share normalized phase; rates follow actual displacement.
@@ -181,9 +183,9 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
         if(s.grounded!==false)phase=(phase+dt*cycles)%1;
         idleTime+=dt;
       }
-      if(MANUAL.has(next.name))progress.set(next.name,config.params.has('originalClips')&&next.name==='Fall'?.5+.44*clamp(next.progress):clamp(next.progress));
+      if(MANUAL.has(next.name))progress.set(next.name,config.params.has('originalClips')&&next.name==='Fall'?.5+.44*clamp(next.progress):config.params.has('originalClips')&&next.name==='Jump'?.07+.43*clamp(next.progress):clamp(next.progress));
       const lowerTau=next.name==='Jump'||next.name==='Fall'||next.name==='Land' ? .035 : next.name==='Build' ? .06 : .085;
-      const upperTau=next.name==='Attack' ? .025 : lowerTau;
+      const upperTau=isAttack(next.name) ? .018 : lowerTau;
       applyLayer(layers.lower,lower,dt,lowerTau,phase,idleTime,progress);
       applyLayer(layers.upper,upper,dt,upperTau,phase,idleTime,progress);
       mixer.update(0);
@@ -191,7 +193,7 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
       if(chest){
         const grounded=s.mode!=='build'&&s.grounded!==false;
         const turn=!discontinuity&&dt>0?Math.atan2(Math.sin(dir-lastState.dir),Math.cos(dir-lastState.dir))/dt:0;
-        const targetX=grounded ? .11*speed : 0,targetZ=grounded?clamp(-turn*.028,-.13,.13)*speed:0;
+        const targetX=grounded ? .045*speed : 0,targetZ=grounded?clamp(-turn*.028,-.13,.13)*speed:0;
         const alpha=discontinuity?1:1-Math.exp(-dt/.10);
         leanX+=(targetX-leanX)*alpha;leanZ+=(targetZ-leanZ)*alpha;
         chestPose.copy(chest.quaternion);
