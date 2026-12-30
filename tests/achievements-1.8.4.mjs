@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import * as M from '../menu.mjs';
+const campaigns=[['emerald'],['temple'],['sky']];const base={xp:0,completed:{},questRewards:{},stats:{runs:0,crystals:0}};
+assert.equal(M.ACHIEVEMENTS.length,12);
+assert.equal(M.evaluateAchievements(base,campaigns,0).newly.length,0);
+const b=M.evaluateAchievements({...base,xp:100,completed:{emerald:30}},campaigns,1);
+assert.equal(b.newly.length,2);assert.equal(M.evaluateAchievements(b.profile,campaigns,0).profile.achievements.earned.builder,true);
+assert.equal(M.claimAchievement(b.profile,'all',campaigns,1).ok,false);
+const c=M.claimAchievement(b.profile,'first',campaigns,1);assert.equal(c.profile.xp,150);assert.equal(c.profile.achievements.bonusXP,50);assert.equal(M.claimAchievement(c.profile,'first',campaigns,1).ok,false);
+assert.equal(M.selectAchievementTitle(base,'first').ok,false);assert.equal(M.achievementTitle(M.selectAchievementTitle(c.profile,'first').profile),'Opdagelsesrejsende');
+assert.equal(M.evaluateAchievements({...base,completed:{emerald:30,temple:20,sky:10}},campaigns,0).profile.achievements.earned.all,true);
+assert.equal(M.claimAchievement({...b.profile,xp:960},'first',campaigns,1).profile.achievements.earned.level5,true);
+assert.equal(M.evaluateAchievements(c.profile,campaigns,1).changed,false);
+console.log('Achievement regression assertions passed.');

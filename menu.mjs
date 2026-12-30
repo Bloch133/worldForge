@@ -1,6 +1,6 @@
-// WorldForge 1.8.3 menu data; existing simulation and save schema remain unchanged.
-export const VIEWS=['home','adventures','create','library','character','profile','settings','community'];
-export const LABELS={home:'Hovedmenu',adventures:'Eventyr',create:'Skab en verden',library:'Mine verdener',character:'Min karakter',profile:'Spillerprofil',settings:'Indstillinger',community:'Fællesskab'};
+// WorldForge 1.8.4 menu data; existing simulation and save schema remain unchanged.
+export const VIEWS=['home','adventures','create','library','character','profile','achievements','settings','community'];
+export const LABELS={home:'Hovedmenu',adventures:'Eventyr',create:'Skab en verden',library:'Mine verdener',character:'Min karakter',profile:'Spillerprofil',achievements:'Præstationer',settings:'Indstillinger',community:'Fællesskab'};
 export const META={
  emerald:{theme:'isles',difficulty:'Let',story:'Find de fem krystaller på de frodige, svævende øer.'},
  temple:{theme:'ruins',difficulty:'Mellem',story:'Aktivér de gamle kontakter og find en vej gennem templet.'},
@@ -52,3 +52,170 @@ export function completeQuest(p,key,amount){
 }
 
 export function durationLabel(v){const n=count(v);return Math.floor(n/60)+' min '+String(n%60).padStart(2,'0')+' sek.';}
+
+// v1.8.4: permanent achievement ledger and claim-once XP, local profile titles.
+export const ACHIEVEMENTS=[
+  {
+    "id": "first",
+    "icon": "⚑",
+    "name": "Første eventyr",
+    "description": "Gennemfør ét officielt eventyr.",
+    "metric": "campaigns",
+    "target": 1,
+    "xp": 50,
+    "title": "Opdagelsesrejsende"
+  },
+  {
+    "id": "explore",
+    "icon": "🧭",
+    "name": "Verdensrejsende",
+    "description": "Gennemfør tre forskellige officielle eventyr.",
+    "metric": "campaigns",
+    "target": 3,
+    "xp": 100,
+    "title": "Verdensrejsende"
+  },
+  {
+    "id": "all",
+    "icon": "♛",
+    "name": "WorldForge-mester",
+    "description": "Gennemfør alle officielle eventyr.",
+    "metric": "all",
+    "target": 1,
+    "xp": 250,
+    "title": "WorldForge-mester"
+  },
+  {
+    "id": "runs",
+    "icon": "⚔",
+    "name": "Eventyret fortsætter",
+    "description": "Gennemfør 10 verdener.",
+    "metric": "runs",
+    "target": 10,
+    "xp": 100,
+    "title": "Eventyrsveteran"
+  },
+  {
+    "id": "crystals",
+    "icon": "💎",
+    "name": "Krystaljæger",
+    "description": "Saml 25 krystaller i gennemførte verdener.",
+    "metric": "crystals",
+    "target": 25,
+    "xp": 75,
+    "title": "Krystaljæger"
+  },
+  {
+    "id": "crystals100",
+    "icon": "✦",
+    "name": "Krystalmester",
+    "description": "Saml 100 krystaller i gennemførte verdener.",
+    "metric": "crystals",
+    "target": 100,
+    "xp": 200,
+    "title": "Krystalmester"
+  },
+  {
+    "id": "quest",
+    "icon": "📜",
+    "name": "En hjælpende hånd",
+    "description": "Modtag XP for én unik NPC-mission.",
+    "metric": "quests",
+    "target": 1,
+    "xp": 50,
+    "title": "Hjælperen"
+  },
+  {
+    "id": "quests5",
+    "icon": "📚",
+    "name": "Missionsekspert",
+    "description": "Modtag XP for fem unikke NPC-missioner.",
+    "metric": "quests",
+    "target": 5,
+    "xp": 125,
+    "title": "Missionsekspert"
+  },
+  {
+    "id": "builder",
+    "icon": "⚒",
+    "name": "Den første skabelse",
+    "description": "Gem din første egen verden.",
+    "metric": "saved",
+    "target": 1,
+    "xp": 50,
+    "title": "Skaberen"
+  },
+  {
+    "id": "builder3",
+    "icon": "🏰",
+    "name": "Verdensbygger",
+    "description": "Hav tre gemte verdener i biblioteket.",
+    "metric": "saved",
+    "target": 3,
+    "xp": 100,
+    "title": "Verdensbygger"
+  },
+  {
+    "id": "level5",
+    "icon": "★",
+    "name": "På vej mod toppen",
+    "description": "Nå spillerniveau 5.",
+    "metric": "level",
+    "target": 5,
+    "xp": 75,
+    "title": "Stigende stjerne"
+  },
+  {
+    "id": "level10",
+    "icon": "🏆",
+    "name": "Legenden vokser",
+    "description": "Nå spillerniveau 10.",
+    "metric": "level",
+    "target": 10,
+    "xp": 150,
+    "title": "Legenden"
+  }
+];
+function achCount(v){return Number.isFinite(v)?Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(v))):0;}
+
+export function achievementState(p={}){
+ const raw=p?.achievements, earned={},claimed={};
+ for(const a of ACHIEVEMENTS){if(raw?.earned?.[a.id]===true)earned[a.id]=true;if(raw?.claimed?.[a.id]===true){earned[a.id]=true;claimed[a.id]=true;}}
+ return {earned,claimed,title:typeof raw?.title==='string'&&ACHIEVEMENTS.some(a=>a.id===raw.title&&earned[a.id])?raw.title:'',bonusXP:achCount(raw?.bonusXP)};
+}
+
+function achievementMetrics(p,campaigns,saved){
+ const ids=new Set((Array.isArray(campaigns)?campaigns:[]).filter(c=>Array.isArray(c)&&typeof c[0]==='string').map(c=>c[0]));
+ const done=[...ids].filter(id=>Object.hasOwn(p?.completed||{},id)&&Number.isFinite(p.completed[id])&&p.completed[id]>0).length;
+ return {campaigns:done,all:ids.size>0&&done===ids.size?1:0,runs:achCount(p?.stats?.runs),crystals:achCount(p?.stats?.crystals),quests:Object.values(p?.questRewards||{}).filter(v=>v===true).length,saved:achCount(saved),level:1+Math.floor(achCount(p?.xp)/250)};
+}
+
+export function achievementRows(p,campaigns,saved){
+ const state=achievementState(p),metrics=achievementMetrics(p,campaigns,saved);
+ return ACHIEVEMENTS.map(a=>({...a,progress:state.earned[a.id]?a.target:Math.min(a.target,metrics[a.metric]),earned:!!state.earned[a.id],claimed:!!state.claimed[a.id]}));
+}
+
+export function evaluateAchievements(p,campaigns,saved){
+ const state=achievementState(p),metrics=achievementMetrics(p,campaigns,saved),newly=[];
+ for(const a of ACHIEVEMENTS)if(!state.earned[a.id]&&metrics[a.metric]>=a.target){state.earned[a.id]=true;newly.push(a);}
+ return {profile:{...p,achievements:state},newly,changed:newly.length>0||JSON.stringify(p?.achievements)!==JSON.stringify(state)};
+}
+
+export function claimAchievement(p,id,campaigns,saved){
+ const before=evaluateAchievements(p,campaigns,saved),a=ACHIEVEMENTS.find(v=>v.id===id),state=before.profile.achievements;
+ if(!a||!state.earned[id]||state.claimed[id])return {...before,ok:false,xp:0,levelUp:false};
+ const levelBefore=1+Math.floor(achCount(p.xp)/250);
+ state.claimed[id]=true;state.bonusXP=achCount(state.bonusXP+a.xp);
+ const after=evaluateAchievements({...before.profile,xp:achCount(achCount(p.xp)+a.xp)},campaigns,saved);
+ return {...after,newly:[...before.newly,...after.newly],changed:true,ok:true,xp:a.xp,levelUp:1+Math.floor(after.profile.xp/250)>levelBefore};
+}
+
+export function selectAchievementTitle(p,id){
+ const state=achievementState(p);
+ if(id!==''&&!ACHIEVEMENTS.some(a=>a.id===id&&state.earned[id]))return {profile:p,ok:false};
+ state.title=id;return {profile:{...p,achievements:state},ok:true};
+}
+
+export function achievementTitle(p){
+ const state=achievementState(p);return ACHIEVEMENTS.find(a=>a.id===state.title)?.title||'';
+}

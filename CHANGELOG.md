@@ -1,3 +1,7 @@
+# WorldForge 1.8.4 — Achievements & Unlockables
+
+- 12 permanent achievements, progress bars, filters, claim-once bonus XP and 12 selectable profile titles. New achievements use existing profile statistics and saved-world counts; titles require no 3D asset changes. Existing progress and character assets retained. Real browser/device testing pending.
+
 # WorldForge 1.8.3 — Player Profile & Progression
 
 - Editable local player name, rank, existing 250 XP level curve, campaign and custom records, last 12 completed runs, new run/quest XP and completion counters. Existing save namespace, XP and best times preserved. Character customization and wardrobe deferred until compatible assets are available.

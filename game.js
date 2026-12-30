@@ -413,8 +413,8 @@ function renderQuestDialogue(options){
    if(state.state==='available'){if(Q.accept(state,world.placed)){updateQuests();status('Mission modtaget: '+q.title);}}
    else if(Q.turnIn(state)){
     const key=Q.rewardKey(playWorldId||currentId||'custom:'+world.name,state.id);
-    const result=M.completeQuest(profile,key,q.xp);profile=result.profile;const reward=result.xp;if(result.claimed)void saveProfile();
-    const found=grantLoot(q.loot);status('Mission afsluttet: '+q.title+(result.claimed?' · +'+reward+' XP':' · XP tidligere modtaget')+' · '+found+(result.levelUp?' · Niveau '+result.level+'!':''));
+    const result=M.completeQuest(profile,key,q.xp);profile=result.profile;const reward=result.xp;const unlocked=refreshAchievements();if(result.claimed||unlocked.changed)void saveProfile();
+    const found=grantLoot(q.loot);status('Mission afsluttet: '+q.title+(result.claimed?' · +'+reward+' XP':' · XP tidligere modtaget')+' · '+found+(result.levelUp?' · Niveau '+result.level+'!':'')+achievementMessage(unlocked.newly));
    }
    sync();renderDialogue();
   };box.append(btn);
@@ -489,7 +489,7 @@ function physics(dt){if(mode!=='play'||won||noticePause||dialogSession||questOpe
  if(['chest','loot'].includes(t.obj)&&!opened.has(k)){opened.add(k);const found=grantLoot(t.loot);status((t.obj==='chest'?'Skat fundet: ':'Genstand fundet: ')+found);sync();}
  if(t.obj==='spikes'&&player.y<base+.30*s&&player.immune<=0){hurt('Du ramte en fælde!');return;}
  if(t.obj==='goal'){
- if(Q.mainComplete(quests)&&(world.mission==='finish'||world.mission==='time'||(world.mission==='collect'&&taken.size===world.placed.filter(v=>v.obj==='crystal').length)||(world.mission==='switches'&&world.placed.filter(v=>v.obj==='switch').every(v=>channels.has(v.channel||1))))){won=true;clearInput();$('talkButton').hidden=true;syncStats();syncQuestHUD();syncInventoryHUD();const result=award();$('noticeText').textContent='Verden gennemført! +'+result.xp+' XP\n'+bag.gold+' guld · '+taken.size+' krystaller · '+Math.floor(elapsed)+' sek.'+(result.record?'\nNy personlig rekord!':'')+(result.levelUp?'\nNiveau '+result.level+' nået!':'');$('notice').hidden=false;status('Bane gennemført!');return;}else status(!Q.mainComplete(quests)?'Aflever dine hovedmissioner hos NPC’erne først.':'Fuldfør missionen først.');
+ if(Q.mainComplete(quests)&&(world.mission==='finish'||world.mission==='time'||(world.mission==='collect'&&taken.size===world.placed.filter(v=>v.obj==='crystal').length)||(world.mission==='switches'&&world.placed.filter(v=>v.obj==='switch').every(v=>channels.has(v.channel||1))))){won=true;clearInput();$('talkButton').hidden=true;syncStats();syncQuestHUD();syncInventoryHUD();const result=award();$('noticeText').textContent='Verden gennemført! +'+result.xp+' XP\n'+bag.gold+' guld · '+taken.size+' krystaller · '+Math.floor(elapsed)+' sek.'+(result.record?'\nNy personlig rekord!':'')+(result.levelUp?'\nNiveau '+result.level+' nået!':'')+(result.newly?.length?'\nNye præstationer: '+result.newly.map(a=>a.name).join(', '):'');$('notice').hidden=false;status('Bane gennemført!');return;}else status(!Q.mainComplete(quests)?'Aflever dine hovedmissioner hos NPC’erne først.':'Fuldfør missionen først.');
  }
 }}
 function flatView(){return {cx:canvas.width/2,cy:canvas.height/2,s:Math.min(canvas.width,canvas.height)/(mode==='build'?32:12)/zoom,x:mode==='build'?panX:player.x,z:mode==='build'?panZ:player.z};}
@@ -781,9 +781,11 @@ $('noticeClose').onclick=()=>{if(won)setMode('play');else $('notice').hidden=tru
 // Storage is initialized by bootstrap before game.js runs.
 let profile=M.normalizeProfile(storage.get('wf-profile',{xp:0,completed:{}})),library=storage.get('wf-library',[]);if(!Array.isArray(library))library=[];
 function saveProfile(){return storage.write({'wf-profile':profile}).then(ok=>{if(!ok)status('Profilen kunne ikke gemmes lokalt.');return ok;});}
+function refreshAchievements(){const result=M.evaluateAchievements(profile,campaigns,library.length);profile=result.profile;return result;}
+function achievementMessage(list){return list?.length?' · Præstation: '+list.map(a=>a.name).join(', '):'';}
 function award(){if(rewarded)return {xp:0,record:false,levelUp:false,level:1+Math.floor(profile.xp/250)};rewarded=true;
  const result=M.completeRun(profile,{id:playWorldId||currentId||'custom:'+world.name,title:world.name,seconds:elapsed,crystals:taken.size,at:Date.now()});
- profile=result.profile;void saveProfile();return result;
+ profile=result.profile;const unlocked=refreshAchievements();void saveProfile();return {...result,newly:unlocked.newly};
 }
 async function saveWorld(){
  if(saving||mode!=='build')return;
@@ -794,7 +796,7 @@ async function saveWorld(){
  const item={id,world:clone(world),updated:Date.now()},next=[item,...library.filter(v=>v.id!==id)];
  const ok=await storage.write({'wf-library':next,'worldforge-v1-current':item.world,'wf-current-id':id,'wf-recovery':null});
  saving=false;$('save').disabled=$('quickSave').disabled=false;
- if(ok){library=next;if(revision===rev){dirty=false;saveLabel('Gemt · '+storage.backend);}status('Verden gemt i Mine verdener.');}
+ if(ok){library=next;if(revision===rev){dirty=false;saveLabel('Gemt · '+storage.backend);}const unlocked=refreshAchievements();if(unlocked.changed)void saveProfile();status('Verden gemt i Mine verdener.'+achievementMessage(unlocked.newly));}
  else{saveLabel('Kunne ikke gemme');status('Lagring mislykkedes – eksportér som JSON.');}
  if(dirty)scheduleRecovery();
 }
@@ -811,19 +813,23 @@ function selectMenu(value){
  $('menuMain').scrollTop=0;
  if(menuView==='library')renderLibrary();
  if(menuView==='profile')renderMenuProfile();
+ if(menuView==='achievements')renderAchievements();
  if(menuView==='character')renderMenuCharacter();
 }
 function allowReplace(){if(saving){status('En verden er ved at blive gemt.');return false;}return !dirty||confirm('Den aktive verden har ikke-gemte ændringer. Vil du skifte verden? Du kan vælge Annuller og gemme først.');}
 function launchCampaign(id,edit=false){if(!allowReplace())return;try{replace(campaignWorld(id),edit?'Eventyr indlæst i editor':'Eventyr klar');if(!edit){playWorldId=id;setMode('play');}}catch(e){status('Eventyret kunne ikke åbnes: '+e.message);}}
 function renderMenuProfile(){
  const p=M.profileStats(profile,campaigns);
- $('profileStats').textContent=profile.name+' · Niveau '+p.level+' · '+p.xp+' XP';
+ $('profileStats').textContent=profile.name+(M.achievementTitle(profile)?' · '+M.achievementTitle(profile):'')+' · Niveau '+p.level+' · '+p.xp+' XP';
  $('menuLevel').textContent=String(p.level);$('menuXP').textContent=String(p.xp);$('menuCompleted').textContent=p.done+' / '+p.total;
  $('menuXPBar').value=p.progress;$('menuNextXP').textContent=p.next+' XP til niveau '+(p.level+1);
  $('campaignProgress').textContent=p.done+' / '+p.total+' eventyr gennemført';
  const list=$('menuRecords');list.replaceChildren();
  for(const [id,title] of campaigns){const row=document.createElement('div'),name=document.createElement('strong'),record=document.createElement('span');name.textContent=title;record.textContent=Number.isFinite(profile.completed[id])&&profile.completed[id]>0?'Rekord · '+profile.completed[id]+' sek.':'Ikke gennemført';row.append(name,record);list.append(row);}
  $('menuProfileName').value=profile.name;
+ $('menuProfileTitle').textContent=M.achievementTitle(profile)||'Ingen aktiv titel';
+ const achievementRows=M.achievementRows(profile,campaigns,library.length);
+ $('menuAchievementSummary').textContent=achievementRows.filter(a=>a.earned).length+' / '+achievementRows.length+' præstationer · '+achievementRows.filter(a=>a.earned&&!a.claimed).length+' belønninger klar';
  $('menuProfileInitial').textContent=Array.from(profile.name)[0]?.toUpperCase()||'E';
  $('menuRank').textContent='Niveau '+p.level+' · '+(p.level<5?'Rekrut':p.level<10?'Eventyrer':p.level<20?'Veteran':'Mester');
  $('menuQuestCount').textContent=String(Object.keys(profile.questRewards).length);
@@ -841,6 +847,33 @@ function renderMenuProfile(){
  for(const [id,time] of Object.entries(profile.completed).filter(([id])=>!ids.has(id)).sort((a,b)=>a[1]-b[1])){const row=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('span');title.textContent=library.find(w=>w.id===id)?.world?.name||profile.history.find(r=>r.id===id)?.title||id.replace(/^custom:/,'');detail.textContent=M.durationLabel(time);row.append(title,detail);custom.append(row);}
  if(!custom.children.length){const empty=document.createElement('p');empty.className='menu-empty';empty.textContent='Ingen rekorder fra egne verdener endnu.';custom.append(empty);}
 
+}
+let achievementBusy=false;
+function renderAchievements(){
+ const rows=M.achievementRows(profile,campaigns,library.length),state=M.achievementState(profile);
+ const earned=rows.filter(a=>a.earned).length,pending=rows.filter(a=>a.earned&&!a.claimed).length;
+ $('achievementCount').textContent=earned+' / '+rows.length;
+ $('achievementPending').textContent=String(pending);
+ $('achievementBonusXP').textContent=String(state.bonusXP);
+ $('achievementProgress').max=rows.length;$('achievementProgress').value=earned;
+ const select=$('achievementTitle');select.replaceChildren();
+ const empty=document.createElement('option');empty.value='';empty.textContent='Ingen titel';select.append(empty);
+ for(const a of rows.filter(a=>a.earned)){const opt=document.createElement('option');opt.value=a.id;opt.textContent=a.title;select.append(opt);}
+ select.value=state.title;select.disabled=achievementBusy;
+ const filter=$('achievementFilter').value;
+ const grid=$('achievementGrid');grid.replaceChildren();
+ for(const a of rows.filter(a=>filter==='all'||filter==='locked'&&!a.earned||filter==='earned'&&a.earned||filter==='claim'&&a.earned&&!a.claimed)){
+   const card=document.createElement('article');card.className='achievement-card'+(a.earned?' earned':'');
+   const head=document.createElement('div');head.className='achievement-head';
+   const icon=document.createElement('span');icon.className='achievement-icon';icon.textContent=a.icon;icon.setAttribute('aria-hidden','true');
+   const info=document.createElement('div');const title=document.createElement('h4');title.textContent=a.name;const desc=document.createElement('p');desc.textContent=a.description;info.append(title,desc);head.append(icon,info);
+   const progress=document.createElement('progress');progress.max=a.target;progress.value=a.progress;progress.setAttribute('aria-label',a.name+' fremskridt');
+   const meta=document.createElement('p');meta.className='achievement-meta';meta.textContent=a.progress+' / '+a.target+' · '+a.xp+' XP · Titel: '+a.title;
+   const claim=document.createElement('button');claim.type='button';claim.disabled=achievementBusy||!a.earned||a.claimed;claim.textContent=a.claimed?'✓ Modtaget':a.earned?'Hent '+a.xp+' XP':'Låst';
+   claim.onclick=async()=>{if(achievementBusy)return;achievementBusy=true;const result=M.claimAchievement(profile,a.id,campaigns,library.length);if(!result.ok){achievementBusy=false;renderAchievements();return;}profile=result.profile;renderMenuProfile();renderAchievements();const ok=await saveProfile();achievementBusy=false;renderAchievements();$('achievementStatus').textContent=ok?'Belønning modtaget: +'+result.xp+' XP'+(result.levelUp?' · Nyt niveau!':'')+achievementMessage(result.newly):'Belønningen er registreret i denne session, men kunne ikke gemmes permanent. Prøv at gemme profilen igen.';};
+   card.append(head,progress,meta,claim);grid.append(card);
+ }
+ if(!grid.children.length){const p=document.createElement('p');p.className='menu-empty';p.textContent='Ingen præstationer i denne kategori.';grid.append(p);}
 }
 function renderMenuCharacter(){const c=M.character(world);$('menuCharacterName').textContent=c.name;$('menuCharacterDetails').textContent=c.outfit+' dragt · '+c.hair+' hår · '+c.size+' størrelse · '+world.name;}
 function renderLibrary(){
@@ -864,7 +897,8 @@ function applyMenuPreferences(v,save=false){
 }
 function openHub(value='home'){
  closeLogic();closeInventory();closeQuestLog();closeDialogue();flushRecovery();setDrawer(null);app.classList.remove('creating');resetCanvasInput();clearInput();app.classList.remove('playing');closeMobileMenu();app.classList.add('menu-open');$('hubPanel').hidden=false;$('workspace').hidden=true;$('hub').classList.add('active');
- renderMenuProfile();renderMenuCharacter();renderMenuHome();selectMenu(value);$('menuStatus').textContent='';
+ const unlocks=refreshAchievements();if(unlocks.changed)void saveProfile();
+ renderMenuProfile();renderMenuCharacter();renderMenuHome();selectMenu(value);$('menuStatus').textContent=unlocks.newly.length?'Nye præstationer: '+unlocks.newly.map(a=>a.name).join(', '):'';
 }
 for(const id of M.VIEWS)$('nav-'+id).onclick=()=>selectMenu(id);
 for(const [id,page] of [['allAdventures','adventures'],['homeCreate','create'],['homeLibrary','library'],['homeCharacter','character'],['homeProfile','profile'],['createTemplate','adventures']])$(id).onclick=()=>selectMenu(page);
@@ -872,6 +906,9 @@ $('continueAdventure').onclick=()=>{if(mode!=='play'||won||$('hubPanel').hidden)
 $('menuNew').onclick=$('libraryNew').onclick=()=>{if(allowReplace())$('newworld').onclick();};
 $('menuImport').onclick=()=>{if(allowReplace())$('import').onclick();};
 $('characterEdit').onclick=()=>{setMode('build');setDrawer('world');};
+$('openAchievements').onclick=()=>selectMenu('achievements');
+$('achievementFilter').onchange=renderAchievements;
+$('achievementTitle').onchange=async e=>{if(achievementBusy)return;const result=M.selectAchievementTitle(profile,e.target.value);if(!result.ok)return;achievementBusy=true;profile=result.profile;renderMenuProfile();renderAchievements();const ok=await saveProfile();achievementBusy=false;renderAchievements();$('achievementStatus').textContent=ok?'Titel gemt.':'Titlen kunne ikke gemmes permanent.';};
 $('menuProfileForm').onsubmit=async e=>{e.preventDefault();profile.name=M.profileName($('menuProfileName').value);renderMenuProfile();$('menuProfileStatus').textContent='Gemmer…';const ok=await saveProfile();$('menuProfileStatus').textContent=ok?'Spillernavn gemt.':'Navnet kunne ikke gemmes permanent.';};
 $('menuGraphics').onchange=e=>applyMenuPreferences({...menuPreferences,graphics:e.target.value},true);
 $('menuEnvironment').onchange=e=>applyMenuPreferences({...menuPreferences,environment:e.target.value},true);

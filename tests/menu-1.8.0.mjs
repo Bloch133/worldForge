@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as M from '../menu.mjs';
 const campaigns=[['emerald','Emerald'],['temple','Temple'],['sky','Sky']];
-assert.equal(M.VIEWS.length,8);
+assert.equal(M.VIEWS.length,9);
 assert.equal(M.view('invalid'),'home');
 assert.deepEqual(M.preferences(null),{graphics:'auto',environment:'auto'});
 assert.deepEqual(M.preferences({graphics:'performance',environment:'off'}),{graphics:'performance',environment:'off'});
