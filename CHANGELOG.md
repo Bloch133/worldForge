@@ -1,3 +1,10 @@
+# WorldForge 1.9.3 — Motion 2 (animation preview)
+
+- Preserve the approved idle clip exactly. Replace walk/run/sprint with baked sagittal two-link foot trajectories, explicit stance and swing phases, counter-swinging arms and chest rotation. No terrain-aware IK.
+- New launch/apex/fall/landing keyframes with coordinated limb poses and 280 ms visual landing. Preview plays a full ballistic-style jump and landing.
+- Rotate through three single-strike upper-body animations (side swing, backhand, overhead) on consecutive successful attack inputs. Damage, cooldown, reach and movement unchanged. Preview supports each strike separately.
+- Animation quality still requires visual validation. Original GLBs and live v1.9.3 remain unchanged.
+
 # WorldForge 1.9.3 — Character Animation Overhaul (development branch)
 
 - Continuous speed-based Idle/Walk/Run blend with shared normalized gait phase and normalized, interruptible layer weights. Rest channels filled from the actual rig so sparse clips do not retain unrelated poses.
