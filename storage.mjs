@@ -1,6 +1,6 @@
 // v1.6.6: version-isolated durable storage. One atomic envelope per transaction.
 // IndexedDB is preferred; a bounded localStorage fallback remains available.
-const KEY='worldforge176:state',DB='worldforge-176',STORE='saves';
+const KEY='worldforge177:state',DB='worldforge-177',STORE='saves';
 export function readLegacy(ls,key,def=null){
  for(const prefix of ['worldforge164:','worldforge163:','worldforge162:','worldforge161:','worldforge160:','worldforge15:','worldforge14:','worldforge13:','']){
   try{const s=ls?.getItem(prefix+key);if(s!==null&&s!==undefined){const v=JSON.parse(s);if(v!==null)return v;}}catch{}
@@ -14,11 +14,11 @@ function openDB(idb,timeout=1800,name=DB,readOnly=false){
  });
 }
 function readDB(db){return new Promise(resolve=>{if(!db){resolve({ok:false,state:null});return;}let timer=setTimeout(()=>resolve({ok:false,state:null}),1200);try{const req=db.transaction(STORE,'readonly').objectStore(STORE).get('state');req.onsuccess=()=>{clearTimeout(timer);const state=envelope(req.result);resolve({ok:req.result===undefined||!!state,state});};req.onerror=()=>{clearTimeout(timer);resolve({ok:false,state:null});};}catch{clearTimeout(timer);resolve({ok:false,state:null});}});}
-function writeDB(db,state){return new Promise(resolve=>{if(!db){resolve(false);return;}try{const tx=db.transaction(STORE,'readwrite');tx.oncomplete=()=>resolve(true);tx.onabort=tx.onerror=()=>resolve(false);tx.objectStore(STORE).put(state,'state');}catch{resolve(false);}});}
+function writeDB(db,state){return new Promise(resolve=>{if(!db){resolve(false);return;}let settled=false,timer=null;const done=ok=>{if(settled)return;settled=true;clearTimeout(timer);resolve(ok);};try{const tx=db.transaction(STORE,'readwrite');tx.oncomplete=()=>done(true);tx.onabort=tx.onerror=()=>done(false);timer=setTimeout(()=>{try{tx.abort();}catch{}done(false);},5000);tx.objectStore(STORE).put(state,'state');}catch{done(false);}});}
 export async function createStorage({idb,ls}={}){
  let db=await openDB(idb);const result=await readDB(db),disk=result.state,local=readLocal(ls);if(db&&!result.ok){db.close();db=null;}
  let state=local&&(!disk||local.updated>disk.updated)?local:disk;
- if(!state){for(const v of ['175','174','173','172','171','170','166','165']){const prior=await openDB(idb,1800,'worldforge-'+v,true),previous=await readDB(prior),priorLocal=readLocal(ls,'worldforge'+v+':state');if(prior)prior.close();state=priorLocal&&(!previous.state||priorLocal.updated>previous.state.updated)?priorLocal:previous.state;if(state)break;}}
+ if(!state){for(const v of ['176','175','174','173','172','171','170','166','165']){const prior=await openDB(idb,1800,'worldforge-'+v,true),previous=await readDB(prior),priorLocal=readLocal(ls,'worldforge'+v+':state');if(prior)prior.close();state=priorLocal&&(!previous.state||priorLocal.updated>previous.state.updated)?priorLocal:previous.state;if(state)break;}}
  state=state||{updated:0,values:{}};
  let queue=Promise.resolve(),backend=db?'IndexedDB':'lokal lagring';
  const api={

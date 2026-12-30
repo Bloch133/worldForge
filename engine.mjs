@@ -165,7 +165,8 @@ export function create(canvas){
   }
 
   // Convert the prototype's sRGB color data to linear values once per vertex.
-  const srgb=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);
+  const srgbTable=Float32Array.from({length:256},(_,i)=>{const v=i/255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);});
+  const srgb=v=>srgbTable[Math.max(0,Math.min(255,Math.round(v*255)))];
   function fill(geom,data,normalData,dynamic){
     const n=data.length/6;
     let pos=geom.getAttribute('position'),col=geom.getAttribute('color');
@@ -184,7 +185,7 @@ export function create(canvas){
     for(let i=0,j=0;i<data.length;i+=6,j+=3){p[j]=data[i];p[j+1]=data[i+1];p[j+2]=data[i+2];c[j]=srgb(data[i+3]);c[j+1]=srgb(data[i+4]);c[j+2]=srgb(data[i+5]);}
     // Explicit smooth ellipsoid normals; architecture retains hard edges.
     norm.array.set(normalData,0);
-    pos.needsUpdate=col.needsUpdate=norm.needsUpdate=true;
+    for(const attr of [pos,col,norm]){attr.clearUpdateRanges();attr.addUpdateRange(0,n*3);attr.needsUpdate=true;}
     geom.setDrawRange(0,n);
     // Static and dynamic combined meshes deliberately skip frustum culling.
   }
@@ -200,7 +201,7 @@ export function create(canvas){
     setTerrain,setPaint,setHover,setPreview,setSelection,setEnvironment,setEnvironmentQuality(v){environmentQuality=v;},setDressingVisible(v){decor.visible=v;},showPreview(value){ghost.visible=value;},
     setHero(state){characters.update(state);},
     setBuild(value){builder=value;renderer.shadowMap.autoUpdate=!value;renderer.shadowMap.needsUpdate=!value;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;},
-    setStatic(data,normals){fill(staticMesh.geometry,data,normals,false);},
+    setStatic(data,normals){fill(staticMesh.geometry,data,normals,false);renderer.shadowMap.needsUpdate=true;},
     setDynamic(data,normals){fill(movingMesh.geometry,data,normals,true);},
     draw(cam,w,h,now=0){
       if(w!==width||h!==height){renderer.setSize(w,h,false);width=w;height=h;}

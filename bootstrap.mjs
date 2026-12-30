@@ -15,6 +15,8 @@ import * as logic from './logic.mjs';
 window.WFLogic=logic;
 import * as adventures from './adventures.mjs';
 window.WFAdventures=adventures;
+import * as runtime from './runtime.mjs';
+window.WFRuntime=runtime;
 window.WFScale=scale;
 import * as terrain from './terrain.mjs';
 window.WFTerrain=terrain;

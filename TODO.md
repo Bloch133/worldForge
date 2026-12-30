@@ -14,4 +14,5 @@
 - [x] v1.7.4 – inventory and rewards (implementation; device testing pending).
 - [x] v1.7.5 – visual logic (implementation; device testing pending).
 - [x] v1.7.6 – adventure levels (implementation; device testing pending).
-- [ ] v1.7.7 – stability and device testing.
+- [x] v1.7.7 – stability improvements (release candidate; automated tests and real device validation tracked separately).
+- [ ] Manual iPhone Safari / PC WebGL testing and final difficulty/FPS balancing before production release.

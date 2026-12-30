@@ -1,3 +1,7 @@
+# WorldForge 1.7.7 — Stability & Release Candidate
+
+- Hazard and jump fixes, bounded physics substeps, adaptive dynamic mesh detail, efficient HUD/mesh updates, mobile modal improvements and bounded storage writes.
+
 # WorldForge 1.7.6 — Adventure Worlds
 
 - Three new editable campaign worlds, bespoke terrain, missions, combat, treasure, logic and campaign completion tracking.
