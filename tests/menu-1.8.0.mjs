@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import * as M from '../menu.mjs';
+const campaigns=[['emerald','Emerald'],['temple','Temple'],['sky','Sky']];
+assert.equal(M.VIEWS.length,8);
+assert.equal(M.view('invalid'),'home');
+assert.deepEqual(M.preferences(null),{graphics:'auto',environment:'auto'});
+assert.deepEqual(M.preferences({graphics:'performance',environment:'off'}),{graphics:'performance',environment:'off'});
+assert.deepEqual(M.profileStats({xp:287,completed:{emerald:44,custom:32}},campaigns),{xp:287,level:2,next:213,progress:37,done:1,total:3,worlds:2});
+assert.equal(M.featured(campaigns,{completed:{emerald:44}})[0],'temple');
+assert.equal(M.featured(campaigns,{completed:{emerald:44,temple:32,sky:12}})[0],'emerald');
+assert.deepEqual(M.character({hero:'builder',outfit:'purple',hair:'pink',heroScale:.7}),{name:'Bygmester',outfit:'Violet',hair:'Pink',size:'70 %'});
+console.log('Main menu regression assertions passed.');
