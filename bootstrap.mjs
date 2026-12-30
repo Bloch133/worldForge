@@ -7,6 +7,8 @@ import * as enemies from './enemies.mjs';
 window.WFEnemies=enemies;
 import * as npcs from './npcs.mjs';
 window.WFNpcs=npcs;
+import * as quests from './quests.mjs';
+window.WFQuests=quests;
 window.WFScale=scale;
 import * as terrain from './terrain.mjs';
 window.WFTerrain=terrain;

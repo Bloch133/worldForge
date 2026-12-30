@@ -1,11 +1,12 @@
 // WorldForge 1.7.2 — NPC data, branching conversation and local patrol.
+import {config as questConfig} from './quests.mjs';
 export const LOOKS={guide:{name:'Guide',coat:'568db7',hair:'785139',skin:'efc49a',trim:'edc16b'},merchant:{name:'Købmand',coat:'8656a0',hair:'ad7542',skin:'dba77d',trim:'f1bb75'},ranger:{name:'Skovvogter',coat:'548e63',hair:'493d35',skin:'bd8a64',trim:'c2d99c'}};
 const txt=(v,d,n)=>typeof v==='string'&&v.trim()?v.trim().slice(0,n):d;
 export function config(v={}){
  if(!v||typeof v!=='object')v={};
  const look=Object.hasOwn(LOOKS,v.look)?v.look:'guide';
  const patrol=typeof v.patrol==='number'&&Number.isFinite(v.patrol)?Math.min(3,Math.max(0,v.patrol)):1;
- return {name:txt(v.name,'Eventyrguide',40),look,behavior:v.behavior==='patrol'?'patrol':'idle',patrol,
+ return {quest:questConfig(v.quest),name:txt(v.name,'Eventyrguide',40),look,behavior:v.behavior==='patrol'?'patrol':'idle',patrol,
  greeting:txt(v.greeting,'Velkommen, eventyrer! Hvad kan jeg hjælpe dig med?',500),
  choiceA:txt(v.choiceA,'Hvad skal jeg gøre?',100),replyA:txt(v.replyA,'Udforsk verdenen og hold øje med de glimtende krystaller.',500),
  choiceB:txt(v.choiceB,'Hvad er der længere fremme?',100),replyB:txt(v.replyB,'Der venter mange spændende eventyr. Pas på fjenderne!',500)};

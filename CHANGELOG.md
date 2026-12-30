@@ -1,3 +1,7 @@
+# WorldForge 1.7.3 — Quest System
+
+- NPC main/side quests, collect/defeat/checkpoint objectives, quest log, turn-in, persistent once-per-world/NPC XP rewards and builder configuration.
+
 # WorldForge 1.7.2 — NPC & Dialogue
 
 - Placeable NPCs, three visual roles, static/patrol behavior, two editable branching replies, portraits and proximity interaction. Local dialogue history for future quest integration.
