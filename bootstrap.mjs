@@ -13,6 +13,8 @@ import * as inventory from './inventory.mjs';
 window.WFInventory=inventory;
 import * as logic from './logic.mjs';
 window.WFLogic=logic;
+import * as adventures from './adventures.mjs';
+window.WFAdventures=adventures;
 window.WFScale=scale;
 import * as terrain from './terrain.mjs';
 window.WFTerrain=terrain;

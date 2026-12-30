@@ -1,3 +1,7 @@
+# WorldForge 1.7.6 — Adventure Worlds
+
+- Three new editable campaign worlds, bespoke terrain, missions, combat, treasure, logic and campaign completion tracking.
+
 # WorldForge 1.7.5 — Visual Logic
 
 - Four-node visual event chains, object links, conditions, delays, gate overrides, controlled platforms, enemy activation and messages.
