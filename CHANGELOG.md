@@ -1,3 +1,9 @@
+# WorldForge 1.8.7 — Stability & Release Candidate
+
+- Fix keyboard aliases and AZERTY action handling; avoid accidental keyboard actions while using form controls. Add bounded GLB loading and validate required clips before desktop-to-mobile fallback. Clear old animation state when switching characters.
+- Merge unrelated saved keys transactionally, parallelize old-save lookup, preserve unsaved data on failed saves, protect worlds during library/online operations, cache validated library previews, and improve network/cache handling.
+- Real-device GPU, offline and acceptance testing remain pending; not production-ready.
+
 # WorldForge 1.8.6 — Settings & Accessibility
 
 - Persistent graphics, frame cap, shadows, FPS overlay, camera sensitivity/inversion, joystick dead zone, touch handedness/size, keyboard presets, optional synthesized sound effects and volume. High contrast, larger menu/HUD text, reduced decorative motion and visible keyboard focus. Mobile settings entry and active adventure resume. Existing save namespace, character model and gameplay rules retained. Device testing pending; no background music, complete screen-reader gameplay, or free key remapping yet.

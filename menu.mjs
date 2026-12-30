@@ -1,4 +1,4 @@
-// WorldForge 1.8.6 menu data; existing simulation and save schema remain unchanged.
+// WorldForge 1.8.7 menu data; existing simulation and save schema remain unchanged.
 export const VIEWS=['home','adventures','create','library','character','profile','achievements','settings','community'];
 export const LABELS={home:'Hovedmenu',adventures:'Eventyr',create:'Skab en verden',library:'Mine verdener',character:'Min karakter',profile:'Spillerprofil',achievements:'Præstationer',settings:'Indstillinger',community:'Fællesskab'};
 export const META={
@@ -284,3 +284,7 @@ export function movementKey(key,layout='wasd'){
 export function cameraDelta(dx,dy,p,gesture=false){const scale=p.camera/100;return {yaw:-dx*(gesture?.006:.009)*scale,pitch:dy*(gesture?.004:.006)*scale*(p.invertY?-1:1)};}
 
 export function renderDue(now,last,fps,resized=false){return resized||!fps||now-last>=1000/fps-1;}
+
+// v1.8.7: preserve simultaneous movement aliases and use the actual keyboard layout.
+export function heldDirections(pressed){const held={};for(const direction of pressed.values())held[direction]=true;return held;}
+export function actionKey(key,layout='wasd'){const k=String(key).toLowerCase(),map={i:'inventory',h:'potion',j:'quests',e:'talk',' ':'jump',f:'attack',[layout==='azerty'?'r':'q']:'weapon',escape:'settings'};return Object.hasOwn(map,k)?map[k]:null;}

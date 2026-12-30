@@ -6,6 +6,7 @@ export const MODEL_VERSION='4.1';
 export const LEGACY_HERO_HEIGHT=1.55; // keep the existing world scale, not a 1.8-unit hero
 const MANUAL=new Set(['Attack','Jump','Land','Build']);
 export function supportsAppearance(w={}){
+  w=w||{};
   // The texture atlas is baked. Do not silently pretend other colors are supported.
   return (!w.hero||w.hero==='adventurer')&&(!w.skin||w.skin==='sand')&&
     (!w.hair||w.hair==='brown')&&(!w.outfit||w.outfit==='blue')&&
@@ -48,10 +49,16 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
     status='loading';
     try{
       const loadAsset=config.loadAsset|| (async url=>{const {GLTFLoader}=await import(LOADER);return new GLTFLoader().loadAsync(url);});
-      let gltf;
-      try{gltf=await loadAsset(assetUrl(quality));loadedQuality=quality;}
-      catch(err){if(quality==='mobile')throw err;log('2K asset unavailable; loading 1K instead.');gltf=await loadAsset(assetUrl('mobile'));loadedQuality='mobile';}
-      if(!gltf?.scene||!gltf.animations?.length)throw new Error('Invalid character GLB or missing animations');
+      const required=['Idle','Walk','Run','Jump','Land','Attack','Build'];
+      async function attempt(q){
+        let timer;try{
+          const gltf=await Promise.race([loadAsset(assetUrl(q)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Character load timed out')),config.timeoutMs||15000);})]);
+          if(!gltf?.scene||!Array.isArray(gltf.animations)||!required.every(name=>gltf.animations.some(c=>c.name===name&&Number.isFinite(c.duration)&&c.duration>0)))throw new Error('Invalid character GLB or missing animations');
+          loadedQuality=q;return gltf;
+        }finally{clearTimeout(timer);}
+      }
+      let gltf;try{gltf=await attempt(quality);}
+      catch(err){if(quality==='mobile')throw err;log('2K asset unavailable; loading 1K instead.',err);gltf=await attempt('mobile');}
       model=gltf.scene;model.traverse(o=>{if(o.isMesh){o.castShadow=!!shadows;o.receiveShadow=false;if(o.isSkinnedMesh)o.frustumCulled=false;}});
       mixer=new T.AnimationMixer(model);
       for(const clip of gltf.animations){const action=mixer.clipAction(clip);action.setLoop(MANUAL.has(clip.name)?T.LoopOnce:T.LoopRepeat,MANUAL.has(clip.name)?1:Infinity);action.clampWhenFinished=MANUAL.has(clip.name);actions.set(clip.name,action);}
@@ -64,11 +71,13 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
     const wanted=!!s&&supportsAppearance(s.world)&&!config.params.has('classicHero');
     if(wanted&&status==='unloaded')void load();
     if(!wanted||status!=='ready'){
+      if(current){mixer?.stopAllAction();current=null;}
       root.visible=false;legacy.update(s);return;
     }
     try{
       legacy.update(null);root.visible=true;
-      root.position.set(s.x,s.y,s.z);root.rotation.y=Number(s.dir)||0;
+      if(![s.x,s.y,s.z].every(Number.isFinite)){root.visible=false;legacy.update(null);return;}
+      root.position.set(s.x,s.y,s.z);root.rotation.y=Number.isFinite(s.dir)?s.dir:0;
       const scale=[.5,.7,1].includes(s.world?.heroScale)?s.world.heroScale:.5;
       root.scale.setScalar(scale*LEGACY_HERO_HEIGHT/1.8);
       const next=chooseAnimation(s);const action=actions.get(next.name)||actions.get('Idle');

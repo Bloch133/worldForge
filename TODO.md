@@ -27,4 +27,5 @@
 - [x] v1.8.4 – achievements and unlockables (12 persistent achievements, claim-once XP, profile titles; device testing pending).
 - [x] v1.8.5 – world browser and library (campaign filters, local search/favorites/rename/copy/export, terrain previews, optional online filters; device testing pending).
 - [x] v1.8.6 – settings and accessibility (FPS cap, shadows, camera/joystick settings, keyboard layouts, touch layout, optional synthesized SFX, contrast/text/motion options; device testing pending).
-- [ ] v1.8.7 – stability and release.
+- [x] v1.8.7 – stability and release candidate (storage, input, character fallback, online and library safeguards; device acceptance pending).
+- [ ] Acceptance: iPhone Safari / installed web app, PC WebGL, offline startup, character visuals and FPS, older save migration on a real device.

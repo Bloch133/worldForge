@@ -14,24 +14,35 @@ function openDB(idb,timeout=1800,name=DB,readOnly=false){
  });
 }
 function readDB(db){return new Promise(resolve=>{if(!db){resolve({ok:false,state:null});return;}let timer=setTimeout(()=>resolve({ok:false,state:null}),1200);try{const req=db.transaction(STORE,'readonly').objectStore(STORE).get('state');req.onsuccess=()=>{clearTimeout(timer);const state=envelope(req.result);resolve({ok:req.result===undefined||!!state,state});};req.onerror=()=>{clearTimeout(timer);resolve({ok:false,state:null});};}catch{clearTimeout(timer);resolve({ok:false,state:null});}});}
-function writeDB(db,state){return new Promise(resolve=>{if(!db){resolve(false);return;}let settled=false,timer=null;const done=ok=>{if(settled)return;settled=true;clearTimeout(timer);resolve(ok);};try{const tx=db.transaction(STORE,'readwrite');tx.oncomplete=()=>done(true);tx.onabort=tx.onerror=()=>done(false);timer=setTimeout(()=>{try{tx.abort();}catch{}done(false);},5000);tx.objectStore(STORE).put(state,'state');}catch{done(false);}});}
+// Merge within the same IndexedDB transaction. Same-key edits remain last-writer-wins.
+export function newestState(...states){return states.filter(Boolean).reduce((a,b)=>!a||b.updated>a.updated?b:a,null);}
+export function mergeState(base,changes,now=Date.now()){return {updated:Math.max(now,(base?.updated||0)+1),values:{...(base?.values||{}),...changes}};}
+function writeDB(db,changes,state,ls){
+ return new Promise(resolve=>{if(!db){resolve(null);return;}let settled=false,timer=null,next=null;const done=value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value);};
+ try{const tx=db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE),req=store.get('state');
+ tx.oncomplete=()=>done(next);tx.onabort=tx.onerror=()=>done(null);
+ timer=setTimeout(()=>{try{tx.abort();}catch{}done(null);},5000);
+ req.onsuccess=()=>{try{next=mergeState(newestState(envelope(req.result),readLocal(ls),state),changes);store.put(next,'state');}catch{try{tx.abort();}catch{}done(null);}};
+ req.onerror=()=>{try{tx.abort();}catch{}done(null);};
+ }catch{done(null);}
+ });
+}
 export async function createStorage({idb,ls}={}){
  let db=await openDB(idb);const result=await readDB(db),disk=result.state,local=readLocal(ls);if(db&&!result.ok){db.close();db=null;}
  let state=local&&(!disk||local.updated>disk.updated)?local:disk;
- if(!state){for(const v of ['177','176','175','174','173','172','171','170','166','165']){const prior=await openDB(idb,1800,'worldforge-'+v,true),previous=await readDB(prior),priorLocal=readLocal(ls,'worldforge'+v+':state');if(prior)prior.close();state=priorLocal&&(!previous.state||priorLocal.updated>previous.state.updated)?priorLocal:previous.state;if(state)break;}}
+ if(!state){const priorStates=await Promise.all(['177','176','175','174','173','172','171','170','166','165'].map(async v=>{const prior=await openDB(idb,1800,'worldforge-'+v,true),previous=await readDB(prior),priorLocal=readLocal(ls,'worldforge'+v+':state');if(prior)prior.close();return newestState(priorLocal,previous.state);}));state=priorStates.find(Boolean)||null;}
  state=state||{updated:0,values:{}};
  let queue=Promise.resolve(),backend=db?'IndexedDB':'lokal lagring';
  const api={
   get(key,def=null){if(Object.prototype.hasOwnProperty.call(state.values,key))return state.values[key];return readLegacy(ls,key,def);},
   write(changes){
    // A write captures its values immediately; edits after Save cannot mutate queued data.
-   let captured;try{captured=JSON.parse(JSON.stringify(changes));}catch{return Promise.resolve(false);}
+   let captured;try{captured=JSON.parse(JSON.stringify(changes));if(!captured||typeof captured!=='object'||Array.isArray(captured))return Promise.resolve(false);}catch{return Promise.resolve(false);}
    const job=queue.then(async()=>{
-    const next={updated:Math.max(Date.now(),state.updated+1),values:{...state.values,...captured}};
-    let ok=await writeDB(db,next);
-    if(ok){backend='IndexedDB';try{ls?.removeItem(KEY);}catch{}}
-    else{try{if(!ls)throw Error('Storage unavailable');ls.setItem(KEY,JSON.stringify(next));ok=true;backend='lokal lagring';}catch{ok=false;}}
-    if(ok)state=next;return ok;
+    let next=await writeDB(db,captured,state,ls);
+    if(next){backend='IndexedDB';try{const local=readLocal(ls);if(!local||local.updated<=next.updated)ls?.removeItem(KEY);}catch{}}
+    else{try{if(!ls)throw Error('Storage unavailable');next=mergeState(newestState(readLocal(ls),state),captured);ls.setItem(KEY,JSON.stringify(next));backend='lokal lagring';}catch{next=null;}}
+    if(next)state=next;return !!next;
    });queue=job.catch(()=>false);return job.catch(()=>false);
   },
   get backend(){return backend;}
