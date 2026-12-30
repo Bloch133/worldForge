@@ -1,3 +1,8 @@
+# WorldForge 1.3 Engine Foundation Preview
+
+- Three.js renderer, light and shadows, one surface per terrain tile, original gameplay retained.
+- Browser/device validation pending.
+
 # WorldForge 1.2 Mobile Preview
 
 - Automatisk skærmfyldende spiltilstand på mobil.
