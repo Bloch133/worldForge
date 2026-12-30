@@ -1,3 +1,9 @@
+# WorldForge 1.9.3.1 — Third Person & Motion 2
+
+- Integrate Motion 2 with three rotating single-hit attack variants; approved idle retained.
+- Close behind-player spawn camera, low pitch, scale-aware zoom, drag orbit and camera-relative controls. Smoothed follow, approximate solid/terrain obstruction and gradual zoom recovery. Restore editor view on return. 2D remains top-down.
+- Independent GitHub Pages version; old v1.9.3 unchanged. Device and visual checks pending.
+
 # WorldForge 1.9.3 — Motion 2 (animation preview)
 
 - Preserve the approved idle clip exactly. Replace walk/run/sprint with baked sagittal two-link foot trajectories, explicit stance and swing phases, counter-swinging arms and chest rotation. No terrain-aware IK.
