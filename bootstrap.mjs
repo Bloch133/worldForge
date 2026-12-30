@@ -3,6 +3,8 @@ import {createStorage} from './storage.mjs';
 import * as scale from './scale.mjs';
 import * as combat from './combat.mjs';
 window.WFCombat=combat;
+import * as enemies from './enemies.mjs';
+window.WFEnemies=enemies;
 window.WFScale=scale;
 import * as terrain from './terrain.mjs';
 window.WFTerrain=terrain;

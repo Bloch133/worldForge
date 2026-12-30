@@ -1,4 +1,5 @@
 // WorldForge 1.6.2: independent object instances and local-space footprints.
+import {config as enemyConfig} from './enemies.mjs';
 export const KINDS=['fence','portal','flower','torch','arch','chest','spring','tree','pine','rock','block','house','bridge','crystal','goal','checkpoint','spikes','enemy','switch','gate','platform','bush','mushroom','barrel','lantern','stall','ruin'];
 export const LIMIT=529;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -7,7 +8,7 @@ export const bounds=(x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=
 export const dims={tree:[.42,.42,2.2],pine:[.48,.48,2.1],rock:[.49,.44,.7],house:[.57,.57,1.7],fence:[.49,.12,.8],portal:[.54,.32,1.45],bridge:[.48,.49,.5],block:[.47,.47,.89],gate:[.49,.38,1.55],platform:[.46,.46,1.5],crystal:[.26,.26,.7],goal:[.38,.38,1.4],checkpoint:[.38,.38,1.4],enemy:[.33,.33,.7],flower:[.38,.38,.35],torch:[.2,.2,1.1],arch:[.46,.23,1.4],chest:[.32,.25,.5],spring:[.42,.42,.3],switch:[.35,.35,.1],spikes:[.4,.4,.4],bush:[.43,.43,.65],mushroom:[.34,.34,.65],barrel:[.28,.28,.70],lantern:[.22,.22,1.35],stall:[.65,.53,1.55],ruin:[.47,.36,1.55]};
 export function clean(o){
  if(!o||typeof o.id!=='string'||!o.id||o.id.length>80||!KINDS.includes(o.obj)||!bounds(o.x,o.z)||!Number.isFinite(o.rotation)||!Number.isFinite(o.scale)||o.scale<.25||o.scale>3)throw Error('Ugyldigt objekt.');
- return {id:o.id,obj:o.obj,x:o.x,z:o.z,rotation:angle(o.rotation),scale:o.scale,channel:[1,2,3,4].includes(o.channel)?o.channel:1};
+ return {id:o.id,obj:o.obj,x:o.x,z:o.z,rotation:angle(o.rotation),scale:o.scale,channel:[1,2,3,4].includes(o.channel)?o.channel:1,...(o.obj==='enemy'?{enemy:enemyConfig(o.enemy)}:{})};
 }
 export function migrate(w){
  let placed;

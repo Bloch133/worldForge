@@ -1,3 +1,7 @@
+# WorldForge 1.7.1 — Enemy AI
+
+- Three configurable enemy types, patrol/chase/windup/recovery/return states, runtime positions, local obstacle avoidance and readable attack warnings.
+
 # WorldForge 1.7.0 Combat & Weapons
 
 - Directional melee combat, sword and hammer, enemy health and defeat, touch and keyboard controls.
