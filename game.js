@@ -121,7 +121,7 @@ async function flushRecovery(){
  clearTimeout(autoTimer);autoTimer=null;if(!autoPending||!world)return;autoPending=false;
  const rev=revision,record={world:clone(world),id:currentId,updated:Date.now()};
  const ok=await storage.write({'wf-recovery':record});
- if(revision===rev&&dirty)saveLabel(ok?'Kladde sikret lokalt':'Kladde ikke gemt – eksportér JSON');
+ if(revision===rev&&dirty)saveLabel(ok?'Kladde sikret lokalt':'Kladde ikke gemt – eksportér JSON');if(ok&&!$('hubPanel').hidden)$('recoverDraft').hidden=false;
 }
 
 function freshDemo(){const w=T.addDemoRelief(validate(baseWorld(true)));const accents=[['stall',-6.2,3.8,15,1.15],['barrel',-5.4,3.8,10,.85],['lantern',-2.2,3.7,0,1.15],['lantern',6.3,3.7,0,1.15],['mushroom',-7.4,-3.8,45,1.2],['bush',-6.6,-4.2,30,1.05],['ruin',7.4,-5.7,20,1.1],['mushroom',6.3,-4.5,50,.9]];for(let i=0;i<accents.length;i++){const [obj,x,z,rotation,scale]=accents[i],o={id:'env-demo-'+i,obj,x,z,rotation,scale,channel:1};if(!O.placement(w,o,(x,z)=>T.heightAt(w,x,z),WATER)&&!w.placed.some(q=>O.contains(q,x,z,.5)))w.placed.push(o);}return w;}
@@ -394,7 +394,7 @@ function frame(now){
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
  if(flat)drawFlat(now);else{cam=camera();if(engine){dynamic(now);engine.draw(cam,w,h,now);}else{gl.viewport(0,0,w,h);gl.clearColor(.61,.84,.98,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);for(let k of ['eye','R','U','F'])gl.uniform3fv(u[k],cam[k]);gl.uniform1f(u.aspect,cam.aspect);gl.uniform1f(u.focal,cam.focal);drawBuffer(staticBuf,staticCount);dynamic(now);}}
  requestAnimationFrame(frame);
- }catch(err){renderStopped=true;console.error('WorldForge render error',err);clearInput();finishStroke();flushRecovery();$('bootWarning').hidden=false;$('bootError').textContent='Grafikfejl: '+String(err.message||err)+'. Prøv reservetilstand nedenfor.';}
+ }catch(err){renderStopped=true;console.error('WorldForge render error',err);clearInput();try{finishStroke();}catch{}flushRecovery();$('bootWarning').hidden=false;$('bootError').textContent='Grafikfejl: '+String(err.message||err)+'. Prøv reservetilstand nedenfor.';}
 }
 
 // Continuous, time-based brush with one undo snapshot per gesture.
@@ -543,5 +543,5 @@ $('quickScaleUp').onclick=()=>setTransform('scale',clamp(((draft||selection())?.
 $('quickDelete').onclick=deleteSelected;
 $('quickCopy').onclick=()=>{$('copyObject').onclick();if(isCompactEditor())setDrawer(null);};
 
-world=load();currentId=recoveryLoaded?recoveredId:storage.get('wf-current-id','');dirty=recoveryLoaded;renderTools();setMode('build');openHub();saveLabel(recoveryLoaded?'Kladde gendannet':'Lokal lagring klar');requestAnimationFrame(frame);window.WFReady=true;$('bootWarning').hidden=true;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderStopped=true;clearInput();finishStroke();flushRecovery();$('bootWarning').hidden=false;$('bootError').textContent='3D-grafikken mistede forbindelsen. Genindlæs siden med ?2d i adressen for reservetilstand.';});
+world=load();currentId=recoveryLoaded?recoveredId:storage.get('wf-current-id','');dirty=recoveryLoaded;renderTools();setMode('build');openHub();saveLabel(recoveryLoaded?'Kladde gendannet':'Lokal lagring klar');requestAnimationFrame(frame);window.WFReady=true;$('bootWarning').hidden=true;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderStopped=true;clearInput();try{finishStroke();}catch{}flushRecovery();$('bootWarning').hidden=false;$('bootError').textContent='3D-grafikken mistede forbindelsen. Genindlæs siden med ?2d i adressen for reservetilstand.';});
 })();

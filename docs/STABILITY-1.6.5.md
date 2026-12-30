@@ -4,3 +4,5 @@
 - Adaptive rendering resolution (55–100% of capped device pixel ratio), FPS readout, manual quality/performance modes. Reuse heightfield geometry and static mesh buffers; cache local prop meshes; skip shadow-map regeneration in builder. Hidden tabs skip rendering and reset frame timing.
 - All existing gameplay, editor tools, 27 objects and environment options retained.
 - Real device FPS, actual WebGL shader compilation and browser-specific storage recovery remain to be verified. No online server deployment.
+
+- Scoped cache-first release assets, network-first navigation with fallback, optional pinned Three.js CORS cache. Offline operation requires successful initial caching. A failed IndexedDB read disables writes to that database to avoid overwriting unread data.

@@ -13,10 +13,10 @@ function openDB(idb,timeout=1800){
   try{const req=idb.open(DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE);};req.onsuccess=()=>{if(settled){req.result.close();return;}settled=true;clearTimeout(timer);resolve(req.result);};req.onerror=req.onblocked=()=>{if(!settled){settled=true;clearTimeout(timer);resolve(null);}};}catch{clearTimeout(timer);resolve(null);}
  });
 }
-function readDB(db){return new Promise(resolve=>{if(!db){resolve(null);return;}let timer=setTimeout(()=>resolve(null),1200);try{const req=db.transaction(STORE,'readonly').objectStore(STORE).get('state');req.onsuccess=()=>{clearTimeout(timer);resolve(envelope(req.result));};req.onerror=()=>{clearTimeout(timer);resolve(null);};}catch{clearTimeout(timer);resolve(null);}});}
+function readDB(db){return new Promise(resolve=>{if(!db){resolve({ok:false,state:null});return;}let timer=setTimeout(()=>resolve({ok:false,state:null}),1200);try{const req=db.transaction(STORE,'readonly').objectStore(STORE).get('state');req.onsuccess=()=>{clearTimeout(timer);const state=envelope(req.result);resolve({ok:req.result===undefined||!!state,state});};req.onerror=()=>{clearTimeout(timer);resolve({ok:false,state:null});};}catch{clearTimeout(timer);resolve({ok:false,state:null});}});}
 function writeDB(db,state){return new Promise(resolve=>{if(!db){resolve(false);return;}try{const tx=db.transaction(STORE,'readwrite');tx.oncomplete=()=>resolve(true);tx.onabort=tx.onerror=()=>resolve(false);tx.objectStore(STORE).put(state,'state');}catch{resolve(false);}});}
 export async function createStorage({idb,ls}={}){
- const db=await openDB(idb),disk=await readDB(db),local=readLocal(ls);
+ let db=await openDB(idb);const result=await readDB(db),disk=result.state,local=readLocal(ls);if(db&&!result.ok){db.close();db=null;}
  let state=(local&&(!disk||local.updated>disk.updated)?local:disk)||{updated:0,values:{}};
  let queue=Promise.resolve(),backend=db?'IndexedDB':'lokal lagring';
  const api={
