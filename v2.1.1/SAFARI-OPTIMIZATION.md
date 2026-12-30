@@ -1,0 +1,3 @@
+# WorldForge 2.1.1
+
+All fifteen original Runway GLBs remain unchanged and are copied by Git tree reference. Safari automatically uses one concurrent world asset load, base-color texture resizing to 512px on touch/iOS or 1024px desktop, removes optional PBR maps before decoding, disables real-time shadows, limits the render scale and caps FPS at 30. Other browsers keep original textures and shadows; loading is capped at three models simultaneously. `?safari=1` forces the memory profile, `?assets=off` keeps procedural fallback, `?quality=low` also enables safe mode. This reduces runtime memory, not GLB download size. Actual iPhone playtesting and offline texture compression remain outstanding.

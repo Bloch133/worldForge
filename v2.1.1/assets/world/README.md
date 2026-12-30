@@ -1,0 +1,3 @@
+# WorldForge v2.1 generated world assets
+
+All 15 Runway GLB generations are complete. Their filenames and triangle counts are recorded in manifest.json. The binary files have not yet been copied into this repository. Upload the downloaded original GLB filenames here in one batch; alternatively use the short names (tree.glb, pine.glb, etc.). No manifest edits are necessary. The importer detects the files automatically on reload and uses fallback geometry if absent or invalid. Do not commit temporary signed Runway URLs. Orientation correction is applied to fence and portal; final model fit, bridge collision, effects and mobile FPS require playtesting.
