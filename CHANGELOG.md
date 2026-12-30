@@ -1,3 +1,7 @@
+# WorldForge 1.6.4 Environment Integration Preview
+
+- Terrain-aware instanced vegetation, wind, shoreline foam, animated water, six new props and detailed environment meshes.
+
 # WorldForge 1.6.3 Builder Interface Preview
 
 - Full-window studio UI, mesh-derived thumbnails, search, categories, mobile drawers and camera pan.

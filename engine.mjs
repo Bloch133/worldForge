@@ -1,6 +1,7 @@
 // WorldForge 1.6.1: continuous heightfield and normalized texture splatting. World state and physics stay independent.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
 import {createCharacters} from './characters.mjs';
+import {makeEnvironment} from './environment.mjs';
 
 export function create(canvas){
   const mobile=matchMedia('(pointer:coarse)').matches;
@@ -15,10 +16,10 @@ export function create(canvas){
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   const scene=new THREE.Scene();
   scene.background=new THREE.Color('#a9def8');
-  scene.fog=new THREE.Fog('#a9def8',31,95);
+  scene.fog=new THREE.Fog('#b9e5f7',29,86);
   const camera=new THREE.PerspectiveCamera(42,1,.45,140);
-  scene.add(new THREE.HemisphereLight('#e5f4ff','#a2ad80',2.2));
-  const sun=new THREE.DirectionalLight('#fff0d3',2.65);
+  scene.add(new THREE.HemisphereLight('#e7f5ff','#abb88e',2.0));
+  const sun=new THREE.DirectionalLight('#ffefd1',2.65);
   sun.position.set(-16,30,19);sun.target.position.set(0,0,0);
   sun.castShadow=shadows;
   const res=mobile?1024:2048;
@@ -96,8 +97,48 @@ export function create(canvas){
   const terrain=new THREE.Mesh(new THREE.BufferGeometry(),terrainMaterial);terrain.castShadow=shadows;terrain.receiveShadow=shadows;scene.add(terrain);
   const waterGeo=new THREE.PlaneGeometry(120,120);waterGeo.rotateX(-Math.PI/2);
   const uv=waterGeo.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*60,uv.getY(i)*60);
-  const waterMat=new THREE.MeshStandardMaterial({map:textures.water,roughness:.35,metalness:0,depthWrite:true});
+  const waterMat=new THREE.MeshStandardMaterial({map:textures.water,roughness:.24,metalness:0,depthWrite:true});
+  const waterTime={value:0};waterMat.onBeforeCompile=shader=>{shader.uniforms.wfTime=waterTime;shader.fragmentShader='uniform float wfTime;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>\nvec2 p=vMapUv;float wave=sin(p.x*7.0+p.y*4.0+wfTime*.9)*sin(p.y*8.0-p.x*3.0-wfTime*.6);float gleam=smoothstep(.78,.97,wave);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.65,.82),.12)+gleam*.075;`);};waterMat.customProgramCacheKey=()=> 'wf-water-164';
   const water=new THREE.Mesh(waterGeo,waterMat);water.position.y=-.549;water.receiveShadow=false;scene.add(water);
+  // Instanced foliage: each population is one draw call, shared geometry.
+  const decor=new THREE.Group();scene.add(decor);let environmentQuality='auto';
+  const wind={value:0};
+  function bladeGeo(reed=false){
+   const p=[],col=[],indices=[];
+   for(let j=0;j<(reed?4:5);j++){const a=j*2.399,dx=Math.cos(a),dz=Math.sin(a),w=reed?.018:.025,ht=(reed?.42:.21)*( .7+(j%3)*.17),b=p.length/3;
+    const sx=dx*.035,sz=dz*.035;
+    for(const v of [[sx-dz*w,0,sz+dx*w],[sx+dz*w,0,sz-dx*w],[sx+dx*.045+dz*w*.6,ht*.52,sz+dz*.045-dx*w*.6],[sx+dx*.045-dz*w*.6,ht*.52,sz+dz*.045+dx*w*.6],[sx+dx*.10,ht,sz+dz*.10]]){p.push(...v);const t=v[1]/ht;col.push(.53+.47*t,.69+.31*t,.44+.56*t);}
+    indices.push(b,b+1,b+2,b,b+2,b+3,b+3,b+2,b+4);
+   }const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(indices);geo.computeVertexNormals();return geo;
+  }
+  const grassGeo=bladeGeo(),reedGeo=bladeGeo(true);
+  const bladeMat=new THREE.MeshStandardMaterial({color:'#86c65b',vertexColors:true,side:THREE.DoubleSide,roughness:1});
+  bladeMat.onBeforeCompile=s=>{s.uniforms.wfWind=wind;s.vertexShader='uniform float wfWind;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  #ifdef USE_INSTANCING
+   float phase=instanceMatrix[3].x*1.6+instanceMatrix[3].z*.9;
+   transformed.x+=sin(wfWind*1.65+phase)*position.y*.25;transformed.z+=cos(wfWind*1.2+phase)*position.y*.15;
+  #endif
+  `);};bladeMat.customProgramCacheKey=()=> 'wf-blade-164';
+  const petalGeo=new THREE.SphereGeometry(1,7,5),petalMat=new THREE.MeshStandardMaterial({roughness:.85});
+  const foamMat=new THREE.MeshBasicMaterial({color:'#dafbff',transparent:true,opacity:.61,depthWrite:false,side:THREE.DoubleSide,vertexColors:true});
+  const moteMat=new THREE.PointsMaterial({color:'#fff0a5',size:.07,transparent:true,opacity:.65,depthWrite:false,sizeAttenuation:true});
+  const dummy=new THREE.Object3D(),tint=new THREE.Color();
+  let motes=null,moteData=[];
+  function clearDressing(){for(const m of [...decor.children]){decor.remove(m);if(m.userData.ownGeometry)m.geometry.dispose();if(m.isInstancedMesh)m.dispose();}motes=null;moteData=[];}
+  function instanced(geo,mat,items,transform){if(!items.length)return;const m=new THREE.InstancedMesh(geo,mat,items.length);items.forEach((v,i)=>{transform(v,i,dummy,tint);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);m.setColorAt(i,tint);});m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();m.castShadow=false;m.receiveShadow=false;decor.add(m);}
+  function setEnvironment(world,T,O){
+   clearDressing();decor.visible=true;if(environmentQuality==='off')return;
+   const low=environmentQuality==='low'||(environmentQuality==='auto'&&(mobile||quality==='low'));
+   const d=makeEnvironment(world,T.heightAt,T.paintWeights,O.contains,T.WATER,low);
+   for(const [geo,list] of [[grassGeo,d.grass],[reedGeo,d.reeds]])instanced(geo,bladeMat,list,(v,i,t,c)=>{t.position.set(v.x,v.y-.012,v.z);t.rotation.set(0,v.rotation,0);t.scale.setScalar(v.scale);c.set(geo===reedGeo?'#9cb65b':v.tint>.5?'#b4d56e':'#81bd67');});
+   const petals=[];for(const f of d.flowers){for(let j=0;j<5;j++){const a=f.rotation+j*Math.PI*2/5;petals.push({x:f.x+Math.cos(a)*.045*f.scale,y:f.y+.19*f.scale,z:f.z+Math.sin(a)*.045*f.scale,s:f.scale,c:f.tint>.55?'#edb6e4':'#fff3c9'});}petals.push({x:f.x,y:f.y+.20*f.scale,z:f.z,s:f.scale,c:'#f6c454'});}
+   instanced(petalGeo,petalMat,petals,(v,i,t,c)=>{t.position.set(v.x,v.y,v.z);t.rotation.set(0,0,0);t.scale.set(.042*v.s,.022*v.s,.042*v.s);c.set(v.c);});
+   const pos=[],colors=[];
+   for(const q of d.shore){const a=[q.ax+q.nx*.012,T.WATER+.008,q.az+q.nz*.012],b=[q.bx+q.nx*.012,T.WATER+.008,q.bz+q.nz*.012],c=[q.bx+q.nx*.09,T.WATER+.008,q.bz+q.nz*.09],d=[q.ax+q.nx*.09,T.WATER+.008,q.az+q.nz*.09];for(const [v,k] of [[a,1],[b,1],[c,.25],[a,1],[c,.25],[d,.25]]){pos.push(...v);colors.push(k,k,k);}}
+   if(pos.length){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));const foam=new THREE.Mesh(geo,foamMat);foam.userData.ownGeometry=true;foam.renderOrder=1;decor.add(foam);}
+   if(!low&&d.motes.length){moteData=d.motes;const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(moteData.length*3),3));motes=new THREE.Points(geo,moteMat);motes.frustumCulled=false;motes.userData.ownGeometry=true;decor.add(motes);}
+  }
+  function updateDressing(now){wind.value=now*.001;waterTime.value=now*.001;foamMat.opacity=.46+.11*Math.sin(now*.0018);if(motes&&decor.visible){const p=motes.geometry.getAttribute('position');moteData.forEach((v,i)=>p.setXYZ(i,v.x+Math.sin(now*.0008+v.phase)*.15,v.y+Math.cos(now*.001+v.phase)*.12,v.z+Math.cos(now*.0007+v.phase)*.15));p.needsUpdate=true;}}
   let builder=false;
   function setTerrain(data){
     const geo=new THREE.BufferGeometry(),linear=new Float32Array(data.colors.length);
@@ -151,7 +192,7 @@ export function create(canvas){
   movingMesh.frustumCulled=false;
   let width=0,height=0;
   return {
-    setTerrain,setPaint,setHover,setPreview,setSelection,showPreview(value){ghost.visible=value;},
+    setTerrain,setPaint,setHover,setPreview,setSelection,setEnvironment,setEnvironmentQuality(v){environmentQuality=v;},setDressingVisible(v){decor.visible=v;},showPreview(value){ghost.visible=value;},
     setHero(state){characters.update(state);},
     setBuild(value){builder=value;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;},
     setStatic(data,normals){fill(staticMesh.geometry,data,normals,false);},
@@ -165,6 +206,7 @@ export function create(canvas){
       camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(1/cam.focal));
       camera.updateProjectionMatrix();
       textures.water.offset.set((now*.000025)%1,(now*.000012)%1);
+      updateDressing(now);
       renderer.render(scene,camera);
     }
   };
