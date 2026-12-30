@@ -1,5 +1,5 @@
 // WF_ADVENTURER_V41 – WorldForge 1.8.0.5
-import {createModelCharacters} from './character-model.mjs';
+import {createModelCharacters} from './character-model.mjs?motion=2';
 // Original WorldForge character prototypes. Mesh parts and rig are created once,
 // then animated via hierarchical transforms, without rebuilding geometry per frame.
 function createLegacyCharacters(T,scene,shadows){
