@@ -1,6 +1,6 @@
 // v1.6.6: version-isolated durable storage. One atomic envelope per transaction.
 // IndexedDB is preferred; a bounded localStorage fallback remains available.
-const KEY='worldforge173:state',DB='worldforge-173',STORE='saves';
+const KEY='worldforge174:state',DB='worldforge-174',STORE='saves';
 export function readLegacy(ls,key,def=null){
  for(const prefix of ['worldforge164:','worldforge163:','worldforge162:','worldforge161:','worldforge160:','worldforge15:','worldforge14:','worldforge13:','']){
   try{const s=ls?.getItem(prefix+key);if(s!==null&&s!==undefined){const v=JSON.parse(s);if(v!==null)return v;}}catch{}
@@ -18,7 +18,7 @@ function writeDB(db,state){return new Promise(resolve=>{if(!db){resolve(false);r
 export async function createStorage({idb,ls}={}){
  let db=await openDB(idb);const result=await readDB(db),disk=result.state,local=readLocal(ls);if(db&&!result.ok){db.close();db=null;}
  let state=local&&(!disk||local.updated>disk.updated)?local:disk;
- if(!state){for(const v of ['172','171','170','166','165']){const prior=await openDB(idb,1800,'worldforge-'+v,true),previous=await readDB(prior),priorLocal=readLocal(ls,'worldforge'+v+':state');if(prior)prior.close();state=priorLocal&&(!previous.state||priorLocal.updated>previous.state.updated)?priorLocal:previous.state;if(state)break;}}
+ if(!state){for(const v of ['173','172','171','170','166','165']){const prior=await openDB(idb,1800,'worldforge-'+v,true),previous=await readDB(prior),priorLocal=readLocal(ls,'worldforge'+v+':state');if(prior)prior.close();state=priorLocal&&(!previous.state||priorLocal.updated>previous.state.updated)?priorLocal:previous.state;if(state)break;}}
  state=state||{updated:0,values:{}};
  let queue=Promise.resolve(),backend=db?'IndexedDB':'lokal lagring';
  const api={
