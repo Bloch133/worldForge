@@ -340,9 +340,9 @@ function makeObjectChunk(key,items,signature){
 }
 function rebuildChunked(objectsOnly){
  if(chunkWorld!==world){chunkWorld=world;chunkTerrain=new Map();chunkObjects=new Map();chunkPaint=null;chunkEnvironmentKey='';chunkEnvDirty=true;objectsOnly=false;}
- let dirty=0;
+ let dirty=0,contactDirty=chunkEnvDirty;
  if(!objectsOnly){
-  dirty=refreshChunkTerrain();
+  dirty=refreshChunkTerrain();contactDirty=contactDirty||dirty>0;
   if(!CH.sameArray(chunkPaint,world.terrain.paint)){chunkPaint=world.terrain.paint.slice();engine.setPaint(T.paintBuffers(world));chunkEnvDirty=true;}
   const environmentKey=JSON.stringify([menuPreferences.environment,menuPreferences.graphics,world.placed.map(o=>[o.id,o.obj,o.x,o.z,o.rotation,o.scale])]);
   if(chunkEnvDirty||chunkEnvironmentKey!==environmentKey){engine.setEnvironment(world,T,O);chunkEnvironmentKey=environmentKey;chunkEnvDirty=false;}else engine.setDressingVisible(menuPreferences.environment!=='off');
@@ -356,7 +356,7 @@ function rebuildChunked(objectsOnly){
  }
  chunkObjects=next;const all=[...chunkBackground,...next.values()],imported=[...next.values()].flatMap(c=>c.imported);
  staticRanges=[...next.values()].flatMap(c=>c.ranges);staticCount=all.reduce((n,c)=>n+c.data.length/6,0);
- engine.setStaticChunks(all);engine.setAssetStatic(imported,(x,z)=>T.heightAt(world,x,z),dirty>0||chunkEnvDirty);
+ engine.setStaticChunks(all);engine.setAssetStatic(imported,(x,z)=>T.heightAt(world,x,z),contactDirty);
  // Apply visibility immediately to new chunks without clearing still-valid hidden objects.
  occlusionIds=mode==='play'&&cam?V.occludingRanges(staticRanges,cam.eye,player,world.heroScale):new Set();
  engine.setChunkHidden(occlusionIds);engine.setAssetHidden(occlusionIds);engine.setBuild(mode==='build');
