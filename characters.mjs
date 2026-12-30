@@ -1,6 +1,8 @@
+// WF_ADVENTURER_V41 – WorldForge 1.8.0.5
+import {createModelCharacters} from './character-model.mjs';
 // Original WorldForge character prototypes. Mesh parts and rig are created once,
 // then animated via hierarchical transforms, without rebuilding geometry per frame.
-export function createCharacters(T,scene,shadows){
+function createLegacyCharacters(T,scene,shadows){
   const sphere=new T.SphereGeometry(1,20,14),cube=new T.BoxGeometry(1,1,1),cylinder=new T.CylinderGeometry(1,1,1,20),cone=new T.ConeGeometry(1,1,18),ring=new T.TorusGeometry(1,.17,10,24);
   const mat=(color,roughness=.82,metalness=0,emissive=0)=>new T.MeshStandardMaterial({color,roughness,metalness,emissive,emissiveIntensity:emissive?.65:0});
   const m={skin:mat('#efb786'),hair:mat('#54352c'),cloth:mat('#4376bd'),shirt:mat('#efe0c6'),pants:mat('#644b3b'),boot:mat('#45382e'),sole:mat('#232b36'),leather:mat('#895831'),gold:mat('#e4b44f',.42,.25),steel:mat('#bfcddd',.28,.45),dark:mat('#292534'),white:mat('#fff5e3'),iris:mat('#49372c'),lens:mat('#64ccec',.22,.13),scarf:mat('#cb403a'),purple:mat('#8951bd'),glow:mat('#ffd57b',.5,0,0xffa93c),magic:mat('#70d9ff',.4,0,0x269bdd)};
@@ -121,4 +123,9 @@ export function createCharacters(T,scene,shadows){
     scarfTail.rotation.x=.12+speed*.45+Math.sin(now*.009)*.10;
   }
   return {update};
+}
+
+export function createCharacters(T,scene,shadows){
+  const legacy=createLegacyCharacters(T,scene,shadows);
+  return createModelCharacters(T,scene,shadows,legacy);
 }
