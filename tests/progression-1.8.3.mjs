@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import * as M from '../menu.mjs';
+const p=M.normalizeProfile({xp:240,completed:{emerald:44},questRewards:{abc:true}});
+assert.equal(p.xp,240);assert.equal(p.completed.emerald,44);assert.equal(p.stats.runs,0);
+const a=M.completeRun(p,{id:'emerald',title:'Emerald',seconds:40,crystals:3,at:1});
+assert.equal(a.xp,35);assert.equal(a.level,2);assert.equal(a.levelUp,true);assert.equal(a.record,true);
+const b=M.completeRun(a.profile,{id:'sky',seconds:30,crystals:2,at:2});
+assert.equal(b.xp,110);assert.equal(b.profile.stats.runs,2);assert.equal(b.profile.stats.crystals,5);
+assert.equal(M.completeQuest(b.profile,'abc',50).claimed,false);
+assert.equal(M.completeQuest(b.profile,'new',50).profile.xp,435);
+assert.equal(M.completeRun(a.profile,{id:'emerald',seconds:50}).profile.completed.emerald,40);
+let state=b.profile;for(let i=0;i<20;i++)state=M.completeRun(state,{id:'sky',seconds:31,at:i}).profile;
+assert.equal(state.history.length,12);assert.equal(state.stats.runs,22);
+assert.equal(M.profileName('  '),'Eventyrer');assert.equal(M.profileName('a'.repeat(30)).length,24);assert.equal(M.durationLabel(125),'2 min 05 sek.');
+console.log('Player progression regression assertions passed.');

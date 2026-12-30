@@ -19,9 +19,11 @@
 
 ## Interface, Character Customization & Progression
 - [x] v1.8.0 – main menu and interface (device testing pending).
-- [ ] v1.8.1 – character customization.
-- [ ] v1.8.2 – character wardrobe.
-- [ ] v1.8.3 – player profile and progression.
+- [x] v1.8.0.5 – character overhaul (rigged Adventurer V4.1; accepted as development baseline, polish pending).
+- [ ] v1.8.1 – character customization (deferred until compatible 3D assets exist).
+- [ ] v1.8.2 – character wardrobe (deferred until modular clothing/assets exist).
+- [x] v1.8.3 – player profile and progression (implementation; device testing pending).
+- [ ] Adventurer V4.1 polish: animation/skin weights, local deformations, scale, modular equipment, polygon LOD and mobile performance; specific reported glitches still need recording.
 - [ ] v1.8.4 – achievements and unlockables.
 - [ ] v1.8.5 – world browser and library.
 - [ ] v1.8.6 – settings and accessibility.

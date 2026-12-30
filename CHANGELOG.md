@@ -1,3 +1,12 @@
+# WorldForge 1.8.3 — Player Profile & Progression
+
+- Editable local player name, rank, existing 250 XP level curve, campaign and custom records, last 12 completed runs, new run/quest XP and completion counters. Existing save namespace, XP and best times preserved. Character customization and wardrobe deferred until compatible assets are available.
+- First/repeat completion and one-time quest XP rules retained. Level-up and record notifications added. Real device testing pending.
+
+# WorldForge 1.8.0.5 — Character Overhaul
+
+- Adventurer V4.1 GLB assets with rig and animations, quality selection and legacy fallback.
+
 # WorldForge 1.8.0 — Main Menu & Interface
 
 - Fullscreen launcher, eight menu pages, featured campaign, creator entry points, current hero summary, profile overview, settings persistence and active-run resume.
