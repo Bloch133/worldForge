@@ -1,0 +1,25 @@
+// Run with Node.js: node tests/terrain-1.6.0.mjs
+import assert from 'node:assert/strict';
+import * as T from '../terrain.mjs';
+const world=()=>({schema:1,spawn:{x:0,z:0},cells:Array.from({length:529},()=>({ground:'grass',h:0,obj:'',channel:1}))});
+const i=(x,z)=>(z+11)*23+x+11;
+const near=(a,b)=>Math.abs(a-b)<1e-5;
+const old=world();old.cells[i(2,2)]={ground:'stone',h:4,obj:'tree',channel:2};old.cells[i(-3,0)].ground='water';
+const w=T.migrate(old);
+assert.equal(old.schema,1);assert.equal(w.schema,2);assert.equal(w.cells[i(2,2)].obj,'tree');
+assert.equal(w.terrain.heights.length,T.RES*T.RES);assert(near(T.heightAt(w,2,2),1.8));
+assert(T.heightAt(w,1.5,2)>T.heightAt(w,1,2));assert(T.heightAt(w,1.5,2)<1.8);
+assert(T.heightAt(w,-3,0)<T.WATER);assert(T.heightAt(w,T.MAX,0)<T.WATER);
+assert(near(T.heightAt(w,1.5-1e-7,2),T.heightAt(w,1.5+1e-7,2)));
+const mesh=T.makeMesh(w);assert.equal(mesh.positions.length,T.RES*T.RES*3);assert.equal(mesh.indices.length,(T.RES-1)**2*6);
+const x=52,z=54,s=.83,t=.27,a=(z*T.RES+x)*3,b=a+3,c=a+T.RES*3+3;
+assert(near(T.heightAt(w,T.MIN+(x+s)*T.STEP,T.MIN+(z+t)*T.STEP),mesh.positions[a+1]*(1-s)+mesh.positions[b+1]*(s-t)+mesh.positions[c+1]*t));
+let sc=T.migrate(world());T.sculpt(sc,3,3,1.5,'raise');assert(T.heightAt(sc,3,3)>T.heightAt(sc,4,3));assert(T.heightAt(sc,4,3)>0);assert.equal(T.heightAt(sc,5,3),0);
+T.sculpt(sc,3,3,1.5,'lower');assert(T.heightAt(sc,3,3)<.42);
+for(let n=0;n<4;n++)T.sculpt(sc,0,0,2,'water');assert(T.heightAt(sc,0,0)>T.WATER);assert(T.heightAt(sc,1,0)<T.WATER);
+assert(near(T.rayHit(w,[-3,8,0],[0,-1,0]).y,T.WATER));
+assert.equal(T.rayHit(w,[20,8,20],[0,-1,0]),null);
+assert(near(T.heightAt(T.migrate(JSON.parse(JSON.stringify(w))),2,2),1.8));
+assert.throws(()=>T.validateTerrain({resolution:T.RES,heights:[0]}));
+const demo=T.addDemoRelief(T.migrate(world()));assert(T.heightAt(demo,3,3)>0);assert.equal(T.heightAt(demo,0,0),0);
+console.log('Terrain foundation assertions passed.');

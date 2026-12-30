@@ -111,3 +111,19 @@ export function rayHit(w,eye,ray){
   }
   return null;
 }
+
+export function addDemoRelief(w){
+  // Fresh demo only: add broad gentle undulations to the original authored layout.
+  // Imported/saved worlds are not altered by this optional art pass.
+  const h=heightsOf(w);
+  for(let j=0;j<RES;j++)for(let i=0;i<RES;i++){
+    const k=idx(i,j),x=MIN+i*STEP,z=MIN+j*STEP,v=h[k]/100;
+    if(v<-.18)continue;
+    const coast=smooth(clamp((v+.18)/.45,0,1));
+    const wave=.16*(1+Math.sin(x*.48+Math.cos(z*.32)))+.12*(1+Math.cos(z*.49-x*.21));
+    const path=sampleCells(w.cells,x,z,c=>c.ground==='dirt'||c.ground==='stone'?.15:1);
+    const spawnFade=smooth(clamp(Math.hypot(x-w.spawn.x,z-w.spawn.z)/1.2,0,1));
+    h[k]=Math.round((v+coast*wave*path*spawnFade)*100);
+  }
+  return w;
+}

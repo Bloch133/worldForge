@@ -7,3 +7,6 @@
 - Legacy 3D and simplified 2D fallback use the new terrain data. Versioned localStorage saves; original versions are read-only migration sources. Export/import available.
 - Community publishing of schema 2 is intentionally blocked until compatible backend exists. No new server deployment.
 - Device/browser visual test and frame-rate benchmarking pending; no claim of finished 2.0 graphics.
+
+- Fresh Emerald Isles demo receives gentle large-scale relief; imported saves remain unchanged. Water is offset 1 mm from the quantized height samples to prevent coplanar water/land faces.
+- Reproducible pure-terrain assertions: node tests/terrain-1.6.0.mjs.

@@ -72,7 +72,7 @@ export function create(canvas){
   const waterGeo=new THREE.PlaneGeometry(120,120);waterGeo.rotateX(-Math.PI/2);
   const uv=waterGeo.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*60,uv.getY(i)*60);
   const waterMat=new THREE.MeshStandardMaterial({map:textures.water,roughness:.35,metalness:0,depthWrite:true});
-  const water=new THREE.Mesh(waterGeo,waterMat);water.position.y=-.55;water.receiveShadow=false;scene.add(water);
+  const water=new THREE.Mesh(waterGeo,waterMat);water.position.y=-.549;water.receiveShadow=false;scene.add(water);
   let builder=false;
   function setTerrain(data){
     const geo=new THREE.BufferGeometry(),linear=new Float32Array(data.colors.length);
