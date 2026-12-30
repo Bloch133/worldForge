@@ -6,7 +6,7 @@ import * as Q from './quests.mjs';
 export const ADVENTURES=[
  ['whisperwood','Whisperwood Trail','Let · Skovens krystaller og spejderlejr','🌲',{difficulty:'Let',theme:'forest',story:'Skovens lys svinder. Hjælp vogteren med at finde de fire krystaller, og find vej til den gamle portal.'}],
  ['sunken','Sunken Sanctum','Mellem · Skat, gåder og en låst port','🏛',{difficulty:'Mellem',theme:'ruins',story:'En oversvømmet helligdom skjuler en gammel mekanisme. Find guld, aktivér kontakten, og åbn passagen.'}],
- ['emberforge','Emberforge Citadel','Svær · Tre fjender og en stenvogter','⚒',{difficulty:'Svær',theme:'forge',story:'Find smedens hammer, besejr fjenderne, og hjælp smedemesteren med at genåbne citadellet.'}]
+ ['emberforge','Emberforge Citadel','Svær · Tre fjender inkl. stenvogter','⚒',{difficulty:'Svær',theme:'forge',story:'Find smedens hammer, besejr fjenderne, og hjælp smedemesteren med at genåbne citadellet.'}]
 ];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v);};

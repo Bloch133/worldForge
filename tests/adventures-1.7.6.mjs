@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import * as A from '../adventures.mjs';
+import * as T from '../terrain.mjs';
+import * as O from '../objects.mjs';
+import * as L from '../logic.mjs';
+import * as Q from '../quests.mjs';
+assert.equal(A.ADVENTURES.length,3);
+for(const [id] of A.ADVENTURES){
+ const w=A.buildAdventure(id);
+ assert.deepEqual(A.buildAdventure(id),w);
+ assert.equal(T.validateTerrain(w.terrain).heights.length,T.RES*T.RES);
+ assert.equal(O.migrate(w).placed.length,w.placed.length);
+ assert.ok(T.heightAt(w,w.spawn.x,w.spawn.z)>T.WATER+.04);
+ assert.equal(w.placed.filter(o=>o.obj==='goal').length,1);
+ for(const r of w.logic)assert.equal(L.issue(r,w.placed),'');
+ for(const o of w.placed)if(o.npc?.quest?.enabled)assert.equal(Q.issue(o.npc.quest,w.placed),'');
+}
+const forest=A.buildAdventure('whisperwood');
+assert.equal(forest.placed.filter(o=>o.obj==='crystal').length,4);
+assert.equal(Q.createQuests(forest.placed).size,2);
+const ruins=A.buildAdventure('sunken'),runtime=L.createRuntime(ruins.logic,ruins.placed);
+assert.equal(L.gateOpen(runtime,'sunken-gate',1,new Set([1])),false);
+const facts={gold:15,channels:new Set([1]),crystals:0,defeated:0,events:{switch:new Set(['sunken-switch']),checkpoint:new Set()}};
+L.tick(runtime,0,facts,r=>L.apply(runtime,r,facts.channels));
+assert.equal(L.gateOpen(runtime,'sunken-gate',1,facts.channels),false);
+L.tick(runtime,2,facts,r=>L.apply(runtime,r,facts.channels));
+assert.equal(L.gateOpen(runtime,'sunken-gate',1,facts.channels),true);
+const forge=A.buildAdventure('emberforge'),battle=L.createRuntime(forge.logic,forge.placed);
+assert.equal(forge.placed.filter(o=>o.obj==='enemy').length,3);
+assert.ok(battle.inactive.has('emberforge-guardian'));
+assert.ok(forge.placed.some(o=>o.loot?.weapon==='hammer'));
+console.log('Adventure world regression assertions passed.');
