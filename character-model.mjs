@@ -1,10 +1,11 @@
 // WorldForge Adventurer V4.1 – Three.js r169 skin/animation adapter.
 // This module never changes gameplay or collision state. Legacy visuals remain a fallback.
+import {enhancedClips} from './animation-clips.mjs';
 const LOADER='https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js';
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const MODEL_VERSION='4.1';
 export const LEGACY_HERO_HEIGHT=1.55; // keep the existing world scale, not a 1.8-unit hero
-const MANUAL=new Set(['Attack','Jump','Land','Build']);
+const MANUAL=new Set(['Attack','Jump','Fall','Land','Build']);
 export function supportsAppearance(w={}){
   w=w||{};
   // The texture atlas is baked. Do not silently pretend other colors are supported.
@@ -21,10 +22,13 @@ export function chooseAnimation(s){
   if(s.grounded===false){
     const scale=[.5,.7,1].includes(s.world?.heroScale)?s.world.heroScale:.5;
     const vy=Number(s.vy)||0;
-    return {name:'Jump',progress:clamp((1-vy/(5.4+.8*scale))/2,.07,.94)};
+    const launch=5.4+.8*scale;
+    if(vy<-.15)return {name:'Fall',progress:clamp(-vy/launch)};
+    return {name:'Jump',progress:clamp((1-vy/launch)/2,.07,.53)};
   }
   if(Number.isFinite(s.attackProgress)&&s.attackProgress>=0&&s.attackProgress<1)return {name:'Attack',progress:s.attackProgress};
   if((s.landUntil||0)>now)return {name:'Land',progress:clamp(1-(s.landUntil-now)/160)};
+  if(s.sprint===true&&speed>.75)return {name:'Sprint',rate:1.05};
   if(speed>.65)return {name:'Run',rate:.75+.40*speed};
   if(speed>.035)return {name:'Walk',rate:.65+.7*speed};
   return {name:'Idle',rate:1};
@@ -33,10 +37,11 @@ export function chooseAnimation(s){
 // Continuous gait blend and disjoint upper/lower body animation layers.
 const UPPER=/^(Spine|Chest|Neck|Head|(?:Left|Right)(?:UpperArm|ForeArm|Hand))$/;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
-export function gaitWeights(speed){
+export function gaitWeights(speed,sprint=false){
   speed=clamp(Number(speed)||0);
   const move=smooth(.025,.24,speed),run=smooth(.42,.88,speed);
-  return new Map([['Idle',1-move],['Walk',move*(1-run)],['Run',move*run]]);
+  const fast=sprint?smooth(.75,1,speed):0;
+  return new Map([['Idle',1-move],['Walk',move*(1-run)],['Run',move*run*(1-fast)],['Sprint',move*run*fast]]);
 }
 export function approachWeights(from,target,dt,tau=.09){
   if(!from.size)return new Map([...target].filter(([,v])=>v>0));
@@ -49,8 +54,8 @@ export function approachWeights(from,target,dt,tau=.09){
   return total?new Map([...out].map(([k,v])=>[k,v/total])):new Map(target);
 }
 export function layerTargets(s){
-  const next=chooseAnimation(s),gait=gaitWeights(s.mode==='build'?0:s.speed);
-  const all=['Jump','Land','Build'].includes(next.name)?new Map([[next.name,1]]):gait;
+  const next=chooseAnimation(s),gait=gaitWeights(s.mode==='build'?0:s.speed,s.sprint===true);
+  const all=['Jump','Fall','Land','Build'].includes(next.name)?new Map([[next.name,1]]):gait;
   return {next,lower:all,upper:next.name==='Attack'?new Map([['Attack',1]]):all};
 }
 function prepareLayers(T,model,mixer,clips){
@@ -135,7 +140,10 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
       catch(err){if(quality==='mobile')throw err;log('2K asset unavailable; loading 1K instead.',err);gltf=await attempt('mobile');}
       model=gltf.scene;model.traverse(o=>{if(o.isMesh){o.castShadow=!!shadows;o.receiveShadow=false;if(o.isSkinnedMesh)o.frustumCulled=false;}});
       mixer=new T.AnimationMixer(model);
-      layers=prepareLayers(T,model,mixer,gltf.animations);
+      const clips=config.params.has('originalClips')?gltf.animations:enhancedClips(T,model,gltf.animations);
+      // Original-clips mode retains the new state machine using source aliases.
+      if(config.params.has('originalClips')){const jump=clips.find(c=>c.name==='Jump').clone(),run=clips.find(c=>c.name==='Run').clone();jump.name='Fall';run.name='Sprint';clips.push(jump,run);}
+      layers=prepareLayers(T,model,mixer,clips);
       if(!required.every(k=>layers.upper.actions.has(k)&&(k==='Attack'||layers.lower.actions.has(k))))throw new Error('Missing WorldForge animation clips');
       chest=model.getObjectByName('Chest');
       if(chest){chestPose=new T.Quaternion();leanQ=new T.Quaternion();leanEuler=new T.Euler(0,0,0,'YXZ');}
@@ -164,17 +172,17 @@ export function createModelCharacters(T,scene,shadows,legacy,options={}){
       root.scale.setScalar(scale*LEGACY_HERO_HEIGHT/1.8);
       const {next,lower,upper}=layerTargets(s);
       animation=next.name==='Attack'?(s.speed>.035?'Attack + locomotion':'Attack'):
-        next.name==='Jump'?(s.vy<0?'Fall':'Jump'):next.name;
+        next.name;
       const speed=s.mode==='build'?0:clamp(Number(s.speed)||0);
       if(!discontinuity){
         // Walk/run share normalized phase; rates follow actual displacement.
-        const gait=gaitWeights(speed),walk=layers.lower.actions.get('Walk').getClip().duration,run=layers.lower.actions.get('Run').getClip().duration;
-        const cycles=gait.get('Walk')*(.65+.70*speed)/walk+gait.get('Run')*(.75+.40*speed)/run;
+        const gait=gaitWeights(speed,s.sprint===true),walk=layers.lower.actions.get('Walk').getClip().duration,run=layers.lower.actions.get('Run').getClip().duration;
+        const cycles=gait.get('Walk')*(.65+.70*speed)/walk+gait.get('Run')*(.75+.40*speed)/run+gait.get('Sprint')*1.05/layers.lower.actions.get('Sprint').getClip().duration;
         if(s.grounded!==false)phase=(phase+dt*cycles)%1;
         idleTime+=dt;
       }
-      if(MANUAL.has(next.name))progress.set(next.name,clamp(next.progress));
-      const lowerTau=next.name==='Jump'||next.name==='Land' ? .035 : next.name==='Build' ? .06 : .085;
+      if(MANUAL.has(next.name))progress.set(next.name,config.params.has('originalClips')&&next.name==='Fall'?.5+.44*clamp(next.progress):clamp(next.progress));
+      const lowerTau=next.name==='Jump'||next.name==='Fall'||next.name==='Land' ? .035 : next.name==='Build' ? .06 : .085;
       const upperTau=next.name==='Attack' ? .025 : lowerTau;
       applyLayer(layers.lower,lower,dt,lowerTau,phase,idleTime,progress);
       applyLayer(layers.upper,upper,dt,upperTau,phase,idleTime,progress);
@@ -208,7 +216,7 @@ export function blendWeights(from,target,progress){
 
 export function blendDuration(previous,next){
  if(!previous||previous===next)return 0;
- if(next==='Attack'||next==='Jump'||next==='Land'||next==='Build')return .075;
- if(previous==='Attack'||previous==='Jump'||previous==='Land'||previous==='Build')return .12;
+ if(next==='Attack'||next==='Jump'||next==='Fall'||next==='Land'||next==='Build')return .075;
+ if(previous==='Attack'||previous==='Jump'||previous==='Fall'||previous==='Land'||previous==='Build')return .12;
  return .18;
 }
