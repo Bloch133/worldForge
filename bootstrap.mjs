@@ -17,6 +17,8 @@ import * as adventures from './adventures.mjs';
 window.WFAdventures=adventures;
 import * as runtime from './runtime.mjs';
 window.WFRuntime=runtime;
+import * as menu from './menu.mjs';
+window.WFMenu=menu;
 window.WFScale=scale;
 import * as terrain from './terrain.mjs';
 window.WFTerrain=terrain;

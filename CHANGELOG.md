@@ -1,3 +1,7 @@
+# WorldForge 1.8.0 — Main Menu & Interface
+
+- Fullscreen launcher, eight menu pages, featured campaign, creator entry points, current hero summary, profile overview, settings persistence and active-run resume.
+
 # WorldForge 1.7.7 — Stability & Release Candidate
 
 - Hazard and jump fixes, bounded physics substeps, adaptive dynamic mesh detail, efficient HUD/mesh updates, mobile modal improvements and bounded storage writes.

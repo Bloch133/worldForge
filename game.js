@@ -93,7 +93,7 @@ function flag(x,y,z,col){box(x,y,z,.05,1.45,.05,'e4e6d9');quad([x,y+1.4,z],[x+.4
 function crystal(x,y,z){disk(x,y+.02,z,.14,'b5ffec');cone(x,y,z,.20,.28,'ffcd4b',8,.14);cone(x,y+.28,z,.14,.24,'fff1a6',8);}
 function shrub(x,y,z){ball(x,y+.16,z,.18,.14,.16,'5dcf73',7,4);ball(x-.09,y+.15,z+.08,.12,.11,.12,'82ea84',6,4);ball(x+.11,y+.16,z-.05,.11,.10,.11,'49b95f',6,4);}
 function cloud(x,y,z,s=1){ball(x,y,z,1.5*s,.60*s,.85*s,'f8fdff',10,5);ball(x+1.05*s,y+.15*s,z+.1*s,1.1*s,.52*s,.72*s,'ffffff',10,5);ball(x-.95*s,y+.12*s,z-.08*s,1.0*s,.48*s,.65*s,'eef9ff',9,5);}
-const T=window.WFTerrain,O=window.WFObjects,S=window.WFScale,C=window.WFCombat,E=window.WFEnemies,D=window.WFNpcs,Q=window.WFQuests,I=window.WFInventory,L=window.WFLogic,A=window.WFAdventures,R=window.WFRuntime;
+const T=window.WFTerrain,O=window.WFObjects,S=window.WFScale,C=window.WFCombat,E=window.WFEnemies,D=window.WFNpcs,Q=window.WFQuests,I=window.WFInventory,L=window.WFLogic,A=window.WFAdventures,R=window.WFRuntime,M=window.WFMenu;
 const N=23,H=11,STEP=.45,WATER=T.WATER,version=1;
 const groundTypes=['grass','dirt','sand','stone','water','snow','mud'];
 const objects=['fence','portal','flower','torch','arch','chest','spring','','tree','pine','rock','block','house','bridge','crystal','goal','checkpoint','spikes','enemy','switch','gate','platform','npc','loot'];
@@ -127,7 +127,7 @@ async function flushRecovery(){
 }
 
 function freshDemo(){const w=T.addDemoRelief(validate(baseWorld(true)));const accents=[['stall',-6.2,3.8,15,1.15],['barrel',-5.4,3.8,10,.85],['lantern',-2.2,3.7,0,1.15],['lantern',6.3,3.7,0,1.15],['mushroom',-7.4,-3.8,45,1.2],['bush',-6.6,-4.2,30,1.05],['ruin',7.4,-5.7,20,1.1],['mushroom',6.3,-4.5,50,.9]];for(let i=0;i<accents.length;i++){const [obj,x,z,rotation,scale]=accents[i],o={id:'env-demo-'+i,obj,x,z,rotation,scale,channel:1};if(!O.placement(w,o,(x,z)=>T.heightAt(w,x,z),WATER)&&!w.placed.some(q=>O.contains(q,x,z,.5)))w.placed.push(o);}return w;}
-function status(s){$('status').textContent=s;}
+function status(s){$('status').textContent=s;if(!$('hubPanel').hidden)$('menuStatus').textContent=s;}
 function remember(){history.push(snapshot());if(history.length>24)history.shift();future=[];markDirty();}
 function changed(s){rebuild();sync();status(s);scheduleRecovery();}
 function sync(){syncObjectPanel();$('logicCount').textContent=(world.logic||[]).length+' forbindelser';$('openLogic').disabled=mode!=='build';$('quickLogic').hidden=mode!=='build'; $('worldtitle').textContent=world.name;$('worldname').value=world.name;$('mission').value=world.mission;$('outfit').value=world.outfit;$('hero').value=world.hero||'adventurer';$('heroScale').value=String(world.heroScale);$('startingWeapon').value=world.weapon;$('bothWeapons').value=String(world.bothWeapons);syncInventoryHUD();$('combatHud').hidden=mode!=='play';$('weaponSwap').textContent=C.WEAPONS[weapon].name+' ↔';$('combatCount').textContent=combat.defeated+' / '+combat.enemies.size+' fjender';for(const k of ['skin','hair','hat'])$(k).value=world[k]||({skin:'sand',hair:'brown',hat:'cap'})[k];$('undo').disabled=!history.length||mode==='play';$('redo').disabled=!future.length||mode==='play';$('quickUndo').disabled=$('undo').disabled;$('quickRedo').disabled=$('redo').disabled;syncStats();syncQuestHUD();$('objective').textContent=mode==='build'?'Skab, test og gem din egen verden.':({collect:'Saml alle krystaller og find det røde flag.',finish:'Find det røde flag.',switches:'Aktivér alle kontaktkanaler og find flaget.',time:'Find flaget inden 60 sekunder.'})[world.mission]+(mode==='play'&&!Q.mainComplete(quests)?' · Aflever alle hovedmissioner.':'');}
@@ -799,14 +799,68 @@ function campaignWorld(id){if(A.ADVENTURES.some(a=>a[0]===id))return validate(A.
 const campaigns=[['emerald','The Emerald Isles','Udforsk · 5 krystaller','🌴'],['temple','The Lost Temple','Gåder · 2 kontaktkanaler','🏛'],['sky','Skyline Sprint','Tidsløb · 60 sekunder','⏱'],['valley','Crystal Valley','Eventyr · 5 krystaller · NPC-missioner','💎'],...A.ADVENTURES];
 function button(label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;return b;}
 function card(parent,title,sub,icon,actions,meta=null){let a=document.createElement('article');a.className='worldcard';let art=document.createElement('div');art.className='worldart';art.textContent=icon;if(meta){art.classList.add('adventure-art','art-'+meta.theme);const tag=document.createElement('span');tag.className='adventure-difficulty';tag.textContent=meta.difficulty;art.append(tag);}let h=document.createElement('h4');h.textContent=title;let p=document.createElement('p');p.textContent=sub;let d=document.createElement('div');d.className='cardactions';actions.forEach(([l,f])=>d.append(button(l,f)));a.append(art,h,p,d);if(meta){const desc=document.createElement('p');desc.className='adventure-story';desc.textContent=meta.story;a.append(desc);}parent.append(a);}
-function closeHub(){ $('hubPanel').hidden=true;$('workspace').hidden=false;$('hub').classList.remove('active');}
-function openHub(){closeLogic();closeInventory();closeQuestLog();closeDialogue();flushRecovery();setDrawer(null);app.classList.remove('creating');resetCanvasInput();clearInput();app.classList.remove('playing');closeMobileMenu();$('hubPanel').hidden=false;$('workspace').hidden=true;$('hub').classList.add('active');$('profileStats').textContent=`Niveau ${1+Math.floor(profile.xp/250)} · ${profile.xp} XP · ${Object.keys(profile.completed).length} verdener gennemført`;let a=$('campaign'),l=$('library');a.replaceChildren();l.replaceChildren();$('recoverDraft').hidden=!storage.get('wf-recovery',null);$('campaignProgress').textContent=campaigns.filter(c=>profile.completed[c[0]]).length+' / '+campaigns.length+' eventyr gennemført';for(const [id,title,sub,icon,meta] of campaigns)card(a,title,sub+(profile.completed[id]?' · Rekord '+profile.completed[id]+' sek.':''),icon,[['Spil',()=>{replace(campaignWorld(id),'Eventyr klar');playWorldId=id;setMode('play')}],['Redigér',()=>replace(campaignWorld(id),'Eventyr indlæst')]],meta);if(!library.length){let p=document.createElement('p');p.textContent='Gem din første verden fra editoren.';l.append(p)}for(const it of library){try{let w=validate(it.world);card(l,w.name,w.placed.filter(t=>t.obj).length+' objekter','🗺',[['Spil',()=>{replace(w,'Verden indlæst');currentId=it.id;playWorldId=it.id;setMode('play')}],['Redigér',()=>{replace(w,'Verden indlæst');currentId=it.id;}],['Slet',()=>{if(confirm('Slet den gemte verden?')){if(saving)return;saving=true;const next=library.filter(v=>v.id!==it.id);storage.write({'wf-library':next}).then(ok=>{saving=false;if(ok){library=next;if(currentId===it.id)currentId='';openHub();}else status('Verden kunne ikke slettes fra lageret.');});}}]])}catch{}}}
+function closeHub(){app.classList.remove('menu-open');$('hubPanel').hidden=true;$('workspace').hidden=false;$('hub').classList.remove('active');}
+let menuView='home',menuPreferences=M.preferences(storage.get('wf-menu-settings',null));
+function selectMenu(value){
+ menuView=M.view(value);
+ for(const id of M.VIEWS){$('page-'+id).hidden=id!==menuView;const nav=$('nav-'+id);nav.classList.toggle('active',id===menuView);nav.setAttribute('aria-current',id===menuView?'page':'false');}
+ $('menuBreadcrumb').textContent=M.LABELS[menuView];$('menuHeading').textContent=menuView==='home'?'Dit næste eventyr':M.LABELS[menuView];
+ $('menuMain').scrollTop=0;
+ if(menuView==='library')renderLibrary();
+ if(menuView==='profile')renderMenuProfile();
+ if(menuView==='character')renderMenuCharacter();
+}
+function allowReplace(){if(saving){status('En verden er ved at blive gemt.');return false;}return !dirty||confirm('Den aktive verden har ikke-gemte ændringer. Vil du skifte verden? Du kan vælge Annuller og gemme først.');}
+function launchCampaign(id,edit=false){if(!allowReplace())return;try{replace(campaignWorld(id),edit?'Eventyr indlæst i editor':'Eventyr klar');if(!edit){playWorldId=id;setMode('play');}}catch(e){status('Eventyret kunne ikke åbnes: '+e.message);}}
+function renderMenuProfile(){
+ const p=M.profileStats(profile,campaigns);
+ $('profileStats').textContent='Niveau '+p.level+' · '+p.xp+' XP';
+ $('menuLevel').textContent=String(p.level);$('menuXP').textContent=String(p.xp);$('menuCompleted').textContent=p.done+' / '+p.total;
+ $('menuXPBar').value=p.progress;$('menuNextXP').textContent=p.next+' XP til niveau '+(p.level+1);
+ $('campaignProgress').textContent=p.done+' / '+p.total+' eventyr gennemført';
+ const list=$('menuRecords');list.replaceChildren();
+ for(const [id,title] of campaigns){const row=document.createElement('div'),name=document.createElement('strong'),record=document.createElement('span');name.textContent=title;record.textContent=Number.isFinite(profile.completed[id])&&profile.completed[id]>0?'Rekord · '+profile.completed[id]+' sek.':'Ikke gennemført';row.append(name,record);list.append(row);}
+}
+function renderMenuCharacter(){const c=M.character(world);$('menuCharacterName').textContent=c.name;$('menuCharacterDetails').textContent=c.outfit+' dragt · '+c.hair+' hår · '+c.size+' størrelse · '+world.name;}
+function renderLibrary(){
+ const l=$('library');l.replaceChildren();$('recoverDraft').hidden=!storage.get('wf-recovery',null);
+ if(!library.length){const p=document.createElement('p');p.className='menu-empty';p.textContent='Gem din første verden fra editoren, så vises den her.';l.append(p);}
+ for(const it of library){try{let w=validate(it.world);card(l,w.name,w.placed.length+' objekter','◇',[['Spil',()=>{if(!allowReplace())return;replace(w,'Verden indlæst');currentId=it.id;playWorldId=it.id;setMode('play');}],['Redigér',()=>{if(!allowReplace())return;replace(w,'Verden indlæst');currentId=it.id;}],['Slet',()=>{if(!confirm('Slet den gemte verden?')||saving)return;saving=true;const next=library.filter(v=>v.id!==it.id);storage.write({'wf-library':next}).then(ok=>{saving=false;if(ok){library=next;if(currentId===it.id)currentId='';renderLibrary();status('Verden slettet fra biblioteket.');}else status('Verden kunne ikke slettes fra lageret.');});}]])}catch{const p=document.createElement('p');p.textContent='En gemt verden kunne ikke åbnes.';l.append(p);}}
+}
+function renderMenuHome(){
+ const a=$('campaign');a.replaceChildren();
+ for(const [id,title,sub,icon,meta] of campaigns){const record=profile.completed[id];card(a,title,sub+(Number.isFinite(record)&&record>0?' · Rekord '+record+' sek.':''),icon,[['Spil',()=>launchCampaign(id)],['Redigér',()=>launchCampaign(id,true)]],meta||M.META[id]);}
+ const featured=M.featured(campaigns,profile),target=$('featuredCard');target.replaceChildren();if(featured){const [id,title,sub,icon,meta]=featured;card(target,title,sub,icon,[['Spil eventyr',()=>launchCampaign(id)],['Åbn i builder',()=>launchCampaign(id,true)]],meta||M.META[id]);$('featuredPlay').textContent='▶ '+title;$('featuredPlay').onclick=()=>launchCampaign(id);}
+ $('currentWorldLabel').textContent=world.name+(dirty?' · Ikke gemte ændringer':' · Aktiv verden');
+ $('continueAdventure').hidden=mode!=='play'||won;
+}
+function applyMenuPreferences(v,save=false){
+ menuPreferences=M.preferences(v);graphicsMode=menuPreferences.graphics;renderScale=graphicsMode==='performance'?.65:1;avgFrame=16.7;lastAdapt=performance.now();
+ $('graphicsMode').value=$('menuGraphics').value=menuPreferences.graphics;
+ $('environmentQuality').value=$('menuEnvironment').value=menuPreferences.environment;
+ if(engine){engine.setEnvironmentQuality(menuPreferences.environment);if(world)rebuild();}
+ if(save){$('menuSettingsStatus').textContent='Gemmer indstillinger…';storage.write({'wf-menu-settings':menuPreferences}).then(ok=>{$('menuSettingsStatus').textContent=ok?'Indstillinger gemt lokalt.':'Indstillinger kunne ikke gemmes permanent.';});}
+}
+function openHub(value='home'){
+ closeLogic();closeInventory();closeQuestLog();closeDialogue();flushRecovery();setDrawer(null);app.classList.remove('creating');resetCanvasInput();clearInput();app.classList.remove('playing');closeMobileMenu();app.classList.add('menu-open');$('hubPanel').hidden=false;$('workspace').hidden=true;$('hub').classList.add('active');
+ renderMenuProfile();renderMenuCharacter();renderMenuHome();selectMenu(value);$('menuStatus').textContent='';
+}
+for(const id of M.VIEWS)$('nav-'+id).onclick=()=>selectMenu(id);
+for(const [id,page] of [['allAdventures','adventures'],['homeCreate','create'],['homeLibrary','library'],['homeCharacter','character'],['homeProfile','profile'],['createTemplate','adventures']])$(id).onclick=()=>selectMenu(page);
+$('continueAdventure').onclick=()=>{if(mode!=='play'||won||$('hubPanel').hidden)return;closeHub();app.classList.add('playing');app.classList.remove('creating');clearInput();last=performance.now();sync();canvas.focus({preventScroll:true});};
+$('menuNew').onclick=$('libraryNew').onclick=()=>{if(allowReplace())$('newworld').onclick();};
+$('menuImport').onclick=()=>{if(allowReplace())$('import').onclick();};
+$('characterEdit').onclick=()=>{setMode('build');setDrawer('world');};
+$('menuGraphics').onchange=e=>applyMenuPreferences({...menuPreferences,graphics:e.target.value},true);
+$('menuEnvironment').onchange=e=>applyMenuPreferences({...menuPreferences,environment:e.target.value},true);
+$('menuResetSettings').onclick=()=>applyMenuPreferences(M.preferences(),true);
+$('menuFullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(app.requestFullscreen)await app.requestFullscreen();else status('Brug Tilføj til hjemmeskærm i Safari for fuld skærm.');}catch{status('Fuld skærm kunne ikke aktiveres.');}};
 function closeMobileMenu(){const wasOpen=noticePause;clearInput();noticePause=false;$('mobilePanel').hidden=true;$('mobileMenu').setAttribute('aria-expanded','false');if(wasOpen){syncQuestHUD();syncInventoryHUD();}}
 $('mobileMenu').onclick=()=>{if(!$('mobilePanel').hidden){closeMobileMenu();return;}resetCanvasInput();clearInput();noticePause=true;$('talkButton').hidden=true;syncQuestHUD();syncInventoryHUD();$('mobilePanel').hidden=false;$('mobileMenu').setAttribute('aria-expanded','true');$('mobileRoom').hidden=$('room').hidden;$('mobileRoom').textContent=$('room').textContent;};
 $('mobileContinue').onclick=closeMobileMenu;$('mobileRestart').onclick=()=> $('restart').click();$('mobileBuild').onclick=()=> $('build').click();$('mobileHub').onclick=()=> $('hub').click();$('mobileRoom').onclick=()=>{$('room').click();closeMobileMenu();};
 $('mobileMission').onclick=()=>{let on=document.querySelector('.hud').classList.toggle('mission-open');$('mobileMission').setAttribute('aria-expanded',String(on));};
 document.addEventListener('visibilitychange',()=>{clearInput();if(document.hidden){resetCanvasInput();flushRecovery();}last=performance.now();fpsStart=0;fpsCount=0;});window.addEventListener('pagehide',()=>{finishStroke();flushRecovery();});
-$('recoverDraft').onclick=()=>{const record=storage.get('wf-recovery',null);if(!record?.world)return;try{replace(record.world,'Kladde gendannet');currentId=record.id||'';markDirty();saveLabel('Kladde gendannet');scheduleRecovery();}catch(err){status('Kladde kunne ikke åbnes: '+err.message);}};$('hub').onclick=openHub;$('resume').onclick=()=>setMode('build');$('restart').onclick=()=>setMode('play');$('channel').onchange=e=>channel=+e.target.value;
+$('recoverDraft').onclick=()=>{if(!allowReplace())return;const record=storage.get('wf-recovery',null);if(!record?.world)return;try{replace(record.world,'Kladde gendannet');currentId=record.id||'';markDirty();saveLabel('Kladde gendannet');scheduleRecovery();}catch(err){status('Kladde kunne ikke åbnes: '+err.message);}};$('hub').onclick=openHub;$('resume').onclick=()=>setMode('build');$('restart').onclick=()=>setMode('play');$('channel').onchange=e=>channel=+e.target.value;
 // A small interface for the optional community client; no online services needed offline.
 window.WorldForge={getWorld:()=>clone(world),loadWorld:(w,id)=>{replace(validate(w),'Onlineverden indlæst');playWorldId=id||'';setMode('play')},getPosition:()=>mode==='play'&&$('hubPanel').hidden?{x:player.x,y:player.y,z:player.z}:null,setPeers:p=>remotePlayers=Array.isArray(p)?p:[],card, status,openHub};
 let activeDrawer=null;
@@ -820,7 +874,7 @@ $('openLibrary').onclick=()=>toggleDrawer('library');$('openInspector').onclick=
 for(const [id,name] of [['closeLibrary','library'],['closeInspector','inspector'],['closeWorld','world']])$(id).onclick=()=>{if(!isCompactEditor()&&name!=='world'){app.classList.add(name+'-collapsed');const btn=$(name==='library'?'openLibrary':'openInspector');btn.setAttribute('aria-expanded','false');btn.classList.remove('active');}else setDrawer(null);};
 $('assetSearch').oninput=renderTools;
 $('quickUndo').onclick=()=> $('undo').onclick();$('quickRedo').onclick=()=> $('redo').onclick();
-$('graphicsMode').onchange=ev=>{graphicsMode=ev.target.value;renderScale=graphicsMode==='performance'?.65:1;avgFrame=16.7;lastAdapt=performance.now();};$('environmentQuality').onchange=ev=>{if(engine){engine.setEnvironmentQuality(ev.target.value);rebuild();}else status('Miljødetaljer kræver den nye 3D-motor.');};$('drawerFullscreen').onclick=()=>{setDrawer(null);$('fullscreen').onclick();};$('drawerExport').onclick=()=> $('export').onclick();$('drawerImport').onclick=()=> $('import').onclick();$('quickSave').onclick=()=> $('save').onclick();$('quickPlay').onclick=()=> $('play').onclick();
+$('graphicsMode').onchange=ev=>applyMenuPreferences({...menuPreferences,graphics:ev.target.value},true);$('environmentQuality').onchange=ev=>applyMenuPreferences({...menuPreferences,environment:ev.target.value},true);$('drawerFullscreen').onclick=()=>{setDrawer(null);$('fullscreen').onclick();};$('drawerExport').onclick=()=> $('export').onclick();$('drawerImport').onclick=()=> $('import').onclick();$('quickSave').onclick=()=> $('save').onclick();$('quickPlay').onclick=()=> $('play').onclick();
 $('quickSelect').onclick=()=>{$('selectObject').onclick();if(isCompactEditor())setDrawer(null);};
 $('quickMove').onclick=()=>{$('moveObject').onclick();if(isCompactEditor())setDrawer(null);};
 $('quickRotate').onclick=()=>setTransform('rotation',O.angle(((draft||selection())?.rotation??placementRot)+15));
@@ -829,5 +883,5 @@ $('quickScaleUp').onclick=()=>setTransform('scale',clamp(((draft||selection())?.
 $('quickDelete').onclick=deleteSelected;
 $('quickCopy').onclick=()=>{$('copyObject').onclick();if(isCompactEditor())setDrawer(null);};
 
-world=load();currentId=recoveryLoaded?recoveredId:storage.get('wf-current-id','');dirty=recoveryLoaded;renderTools();setMode('build');openHub();saveLabel(recoveryLoaded?'Kladde gendannet':'Lokal lagring klar');requestAnimationFrame(frame);window.WFReady=true;$('bootWarning').hidden=true;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderStopped=true;clearInput();try{finishStroke();}catch{}flushRecovery();$('bootWarning').hidden=false;$('bootError').textContent='3D-grafikken mistede forbindelsen. Genindlæs siden med ?2d i adressen for reservetilstand.';});
+applyMenuPreferences(menuPreferences);world=load();currentId=recoveryLoaded?recoveredId:storage.get('wf-current-id','');dirty=recoveryLoaded;renderTools();setMode('build');openHub();saveLabel(recoveryLoaded?'Kladde gendannet':'Lokal lagring klar');requestAnimationFrame(frame);window.WFReady=true;$('bootWarning').hidden=true;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderStopped=true;clearInput();try{finishStroke();}catch{}flushRecovery();$('bootWarning').hidden=false;$('bootError').textContent='3D-grafikken mistede forbindelsen. Genindlæs siden med ?2d i adressen for reservetilstand.';});
 })();

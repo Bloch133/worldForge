@@ -16,3 +16,13 @@
 - [x] v1.7.6 – adventure levels (implementation; device testing pending).
 - [x] v1.7.7 – stability improvements (release candidate; automated tests and real device validation tracked separately).
 - [ ] Manual iPhone Safari / PC WebGL testing and final difficulty/FPS balancing before production release.
+
+## Interface, Character Customization & Progression
+- [x] v1.8.0 – main menu and interface (device testing pending).
+- [ ] v1.8.1 – character customization.
+- [ ] v1.8.2 – character wardrobe.
+- [ ] v1.8.3 – player profile and progression.
+- [ ] v1.8.4 – achievements and unlockables.
+- [ ] v1.8.5 – world browser and library.
+- [ ] v1.8.6 – settings and accessibility.
+- [ ] v1.8.7 – stability and release.
