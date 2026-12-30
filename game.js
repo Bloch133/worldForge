@@ -462,12 +462,12 @@ function setDrawer(name){
  activeDrawer=name;app.classList.toggle('drawer-library',name==='library');app.classList.toggle('drawer-inspector',name==='inspector');app.classList.toggle('drawer-world',name==='world');
  for(const [id,key] of [['openLibrary','library'],['openInspector','inspector'],['openWorld','world']]){$(id).classList.toggle('active',name===key);$(id).setAttribute('aria-expanded',String(name===key));}
 }
-function toggleDrawer(name){setDrawer(activeDrawer===name?null:name);}
+function toggleDrawer(name){if(!isCompactEditor()&&name!=='world'){if(activeDrawer==='world')setDrawer(null);const closed=app.classList.toggle(name+'-collapsed');const btn=$(name==='library'?'openLibrary':'openInspector');btn.setAttribute('aria-expanded',String(!closed));btn.classList.toggle('active',!closed);return;}setDrawer(activeDrawer===name?null:name);}
 $('openLibrary').onclick=()=>toggleDrawer('library');$('openInspector').onclick=()=>toggleDrawer('inspector');$('openWorld').onclick=()=>toggleDrawer('world');
-for(const id of ['closeLibrary','closeInspector','closeWorld'])$(id).onclick=()=>setDrawer(null);
+for(const [id,name] of [['closeLibrary','library'],['closeInspector','inspector'],['closeWorld','world']])$(id).onclick=()=>{if(!isCompactEditor()&&name!=='world'){app.classList.add(name+'-collapsed');const btn=$(name==='library'?'openLibrary':'openInspector');btn.setAttribute('aria-expanded','false');btn.classList.remove('active');}else setDrawer(null);};
 $('assetSearch').oninput=renderTools;
 $('quickUndo').onclick=()=> $('undo').onclick();$('quickRedo').onclick=()=> $('redo').onclick();
-$('drawerExport').onclick=()=> $('export').onclick();$('drawerImport').onclick=()=> $('import').onclick();$('quickSave').onclick=()=> $('save').onclick();$('quickPlay').onclick=()=> $('play').onclick();
+$('drawerFullscreen').onclick=()=>{setDrawer(null);$('fullscreen').onclick();};$('drawerExport').onclick=()=> $('export').onclick();$('drawerImport').onclick=()=> $('import').onclick();$('quickSave').onclick=()=> $('save').onclick();$('quickPlay').onclick=()=> $('play').onclick();
 $('quickSelect').onclick=()=>{$('selectObject').onclick();if(isCompactEditor())setDrawer(null);};
 $('quickMove').onclick=()=>{$('moveObject').onclick();if(isCompactEditor())setDrawer(null);};
 $('quickRotate').onclick=()=>setTransform('rotation',O.angle(((draft||selection())?.rotation??placementRot)+15));

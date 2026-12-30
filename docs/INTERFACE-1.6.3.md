@@ -5,3 +5,5 @@
 - Two-finger pan and pinch; shift/middle mouse pan; camera mode orbit; reset camera returns to origin.
 - Preserve all 1.6.2 object operations, continuous brushes, campaign logic, joystick and JSON export/import. New isolated save prefix reads earlier versions.
 - Actual iPhone/desktop layout, WebGL fidelity and performance still need real-device testing. No new production assets or backend.
+
+- Desktop library and inspector may be collapsed independently. Fullscreen is accessible from the world drawer; browser support varies.
