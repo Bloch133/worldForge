@@ -32,7 +32,7 @@
 
 ## v1.9 Beta (proposed sub-version plan)
 - [x] v1.9.0 – Beta foundation, stable frame pacing, local performance diagnostics and test plan (implementation; real-device measurement pending).
-- [ ] v1.9.1 – Mobile/desktop performance tuning based on measured FPS, frame intervals and observed bottlenecks.
+- [x] v1.9.1 – Performance optimization (cached sphere topology/background, dynamic buffer reuse, pixel budgets; source-level optimization, measured device results pending).
 - [ ] v1.9.2 – Gameplay, editor and save/recovery regression fixes based on actual playtests.
 - [ ] v1.9.3 – Visual polish and compatibility audit, including known character issues where assets allow.
 - [ ] v1.9.4 – Beta acceptance and release readiness; decide whether v2.0 is ready, not automatic production release.

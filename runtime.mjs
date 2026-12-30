@@ -41,3 +41,36 @@ export function adaptiveScale(scale,rafMs,cap){
  if(rafMs<budget*1.12)return Math.min(1,scale+.05);
  return scale;
 }
+
+// v1.9.1: reusable sphere topology, mobile pixel budget, collected-prop skip.
+export function sphereTemplate(n,r){
+ const vertices=[],indices=[];
+ for(let i=0;i<=r;i++){
+  const t=i*Math.PI/r,st=i===0||i===r?0:Math.sin(t),ct=i===0?1:i===r?-1:Math.cos(t);
+  for(let j=0;j<n;j++){const a=j*2*Math.PI/n;vertices.push(st*Math.cos(a),ct,st*Math.sin(a));}
+ }
+ for(let i=0;i<r;i++)for(let j=0;j<n;j++){
+  const a=i*n+j,b=i*n+(j+1)%n,c=(i+1)*n+(j+1)%n,d=(i+1)*n+j;
+  if(i!==0)indices.push(a,b,c);if(i!==r-1)indices.push(a,c,d);
+ }
+ return {vertices,indices};
+}
+
+export function appendEllipsoid(vertices,normals,template,x,y,z,rx,ry,rz,color){
+ const v=template.vertices,points=new Float64Array(v.length),smooth=new Float64Array(v.length);
+ for(let i=0;i<v.length;i+=3){
+  const a=v[i],b=v[i+1],c=v[i+2];points[i]=x+rx*a;points[i+1]=y+ry*b;points[i+2]=z+rz*c;
+  const nx=a/rx,ny=b/ry,nz=c/rz,len=Math.hypot(nx,ny,nz)||1;smooth[i]=nx/len;smooth[i+1]=ny/len;smooth[i+2]=nz/len;
+ }
+ for(const j of template.indices){const i=j*3;vertices.push(points[i],points[i+1],points[i+2],color[0],color[1],color[2]);normals.push(smooth[i],smooth[i+1],smooth[i+2]);}
+}
+
+export function resolutionFor(width,height,deviceRatio,scale,mode,coarse){
+ const w=Math.max(1,Number(width)||1),h=Math.max(1,Number(height)||1);
+ let ratio=Math.min(Math.max(.1,Number(deviceRatio)||1),1.8)*Math.min(1,Math.max(.55,Number(scale)||1));
+ const budget=mode==='quality'?Infinity:mode==='performance'?(coarse?650000:1100000):coarse?1250000:Infinity;
+ ratio=Math.min(ratio,Math.sqrt(budget/(w*h)));
+ return {width:Math.max(1,Math.floor(w*ratio)),height:Math.max(1,Math.floor(h*ratio)),ratio,budget:Number.isFinite(budget)?budget:null};
+}
+
+export function dynamicVisible(kind,play,taken,opened){return !play||!(kind==='crystal'&&taken||kind==='loot'&&opened);}

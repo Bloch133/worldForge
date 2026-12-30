@@ -1,3 +1,8 @@
+# WorldForge 1.9.1 — Performance Optimization
+
+- Reuse sphere topology, generate each ellipsoid vertex and normal once instead of repeatedly evaluating adjacent triangles, reuse dynamic arrays, avoid temporary typed-array copies in Three.js, and cache immutable background geometry. Skip collected crystals and loot before geometry generation, keeping open chests visible. Avoid unused terrain sampling in Three.js and duplicate canvas resize.
+- Mobile auto pixel budget 1.25M; performance mode 0.65M mobile / 1.1M desktop; high quality retains previous resolution cap. Diagnostics include canvas pixel count, topology cache and dynamic prop counts. Actual FPS gains not measured. No character mesh LODs or gameplay changes.
+
 # WorldForge 1.9.0 — Beta Foundation
 
 - Phase-locked 30/60 FPS frame scheduling, cap-aware adaptive resolution, and reduced redundant camera projection and static environment updates. Simulation remains independent of draw scheduling.

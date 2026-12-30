@@ -172,7 +172,7 @@ export function create(canvas){
     let pos=geom.getAttribute('position'),col=geom.getAttribute('color');
     if(!pos||pos.count<n){
       geom.dispose();
-      const capacity=Math.max(n,Math.ceil(n*1.15),3);
+      const capacity=Math.max(n,Math.ceil((pos?.count||0)*1.5),Math.ceil(n*1.15),3);
       pos=new THREE.BufferAttribute(new Float32Array(capacity*3),3);
       col=new THREE.BufferAttribute(new Float32Array(capacity*3),3);
       if(dynamic){pos.setUsage(THREE.DynamicDrawUsage);col.setUsage(THREE.DynamicDrawUsage);}
@@ -185,7 +185,7 @@ export function create(canvas){
     for(let i=0,j=0;i<data.length;i+=6,j+=3){p[j]=data[i];p[j+1]=data[i+1];p[j+2]=data[i+2];c[j]=srgb(data[i+3]);c[j+1]=srgb(data[i+4]);c[j+2]=srgb(data[i+5]);}
     // Explicit smooth ellipsoid normals; architecture retains hard edges.
     norm.array.set(normalData,0);
-    for(const attr of [pos,col,norm]){attr.clearUpdateRanges();attr.addUpdateRange(0,n*3);attr.needsUpdate=true;}
+    if(n>0)for(const attr of [pos,col,norm]){attr.clearUpdateRanges();attr.addUpdateRange(0,n*3);attr.needsUpdate=true;}
     geom.setDrawRange(0,n);
     // Static and dynamic combined meshes deliberately skip frustum culling.
   }
