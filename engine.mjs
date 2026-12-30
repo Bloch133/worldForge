@@ -1,4 +1,4 @@
-// WorldForge 1.6.0: continuous heightfield renderer. World state and physics stay independent.
+// WorldForge 1.6.1: continuous heightfield and normalized texture splatting. World state and physics stay independent.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
 import {createCharacters} from './characters.mjs';
 
@@ -38,7 +38,7 @@ export function create(canvas){
     const c=document.createElement('canvas');c.width=c.height=128;
     const g=c.getContext('2d');let seed=173+kind.charCodeAt(0)*31;
     const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-    const palette={grass:['#79b84d','#92ca5b','#609d3e'],dirt:['#ce9e6d','#e2b580','#a97b52'],sand:['#edd399','#f5e1b5','#d8b67e'],stone:['#a7afbd','#d0d5df','#7c8798'],water:['#36add9','#78daf2','#238fc7'],snow:['#e7f2f8','#f9fdff','#bacfdc']};
+    const palette={grass:['#79b84d','#92ca5b','#609d3e'],dirt:['#ce9e6d','#e2b580','#a97b52'],sand:['#edd399','#f5e1b5','#d8b67e'],stone:['#a7afbd','#d0d5df','#7c8798'],water:['#36add9','#78daf2','#238fc7'],snow:['#e7f2f8','#f9fdff','#bacfdc'],mud:['#78543a','#946849','#523b2b']};
     const [base,hi,lo]=palette[kind];g.fillStyle=base;g.fillRect(0,0,128,128);
     function wrap(x,y,draw){for(const dx of [-128,0,128])for(const dy of [-128,0,128])draw(x+dx,y+dy);}
     if(kind==='stone'){
@@ -57,17 +57,42 @@ export function create(canvas){
     }
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
   }
-  const groundKinds=['grass','dirt','sand','stone','water','snow'];
+  const groundKinds=['grass','dirt','sand','stone','water','snow','mud'];
   const textures=Object.fromEntries(groundKinds.map(k=>[k,makeTexture(k)]));
-  // One indexed surface, smooth shared vertex normals and a single opaque material.
-  // Subtle neutral texture detail is multiplied with blended material vertex colors.
-  const detailCanvas=document.createElement('canvas');detailCanvas.width=detailCanvas.height=128;
-  const dg=detailCanvas.getContext('2d');dg.fillStyle='#eeeeee';dg.fillRect(0,0,128,128);
-  let seed=8123;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  for(let i=0;i<1100;i++){dg.globalAlpha=.12+rand()*.16;dg.fillStyle=i%2?'#ffffff':'#c7c7c7';dg.beginPath();dg.ellipse(rand()*128,rand()*128,1+rand()*2,1+rand()*3,rand()*Math.PI,0,Math.PI*2);dg.fill();}dg.globalAlpha=1;
-  const detail=new THREE.CanvasTexture(detailCanvas);detail.colorSpace=THREE.SRGBColorSpace;detail.wrapS=detail.wrapT=THREE.RepeatWrapping;
-  detail.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-  const terrainMaterial=new THREE.MeshStandardMaterial({vertexColors:true,map:detail,roughness:.94,side:THREE.FrontSide});
+  // A single opaque MeshStandardMaterial samples six texture layers and two
+  // linear weight maps. No extra geometry, transparency or coplanar overlays.
+  function weightTexture(){
+    const t=new THREE.DataTexture(new Uint8Array([255,0,0,0]),1,1,THREE.RGBAFormat,THREE.UnsignedByteType);
+    t.colorSpace=THREE.NoColorSpace;t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;
+  }
+  const weightsA=weightTexture(),weightsB=weightTexture();
+  weightsB.image.data.fill(0);
+  const mapSize={value:1};
+  const terrainMaterial=new THREE.MeshStandardMaterial({map:textures.grass,roughness:.94,side:THREE.FrontSide});
+  terrainMaterial.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{wfWeightsA:{value:weightsA},wfWeightsB:{value:weightsB},wfMapSize:mapSize,wfGrass:{value:textures.grass},wfDirt:{value:textures.dirt},wfSand:{value:textures.sand},wfStone:{value:textures.stone},wfSnow:{value:textures.snow},wfMud:{value:textures.mud}});
+    shader.vertexShader='varying float wfHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwfHeight=position.y;');
+    shader.fragmentShader='varying float wfHeight;\nuniform sampler2D wfWeightsA,wfWeightsB,wfGrass,wfDirt,wfSand,wfStone,wfSnow,wfMud;\nuniform float wfMapSize;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      vec2 wfUV=(clamp((vMapUv+vec2(11.5))/23.0,0.0,1.0)*(wfMapSize-1.0)+0.5)/wfMapSize;
+      vec4 wa=texture2D(wfWeightsA,wfUV);
+      vec2 wb=texture2D(wfWeightsB,wfUV).rg;
+      float total=max(.0001,dot(wa,vec4(1.0))+wb.x+wb.y);
+      vec2 p=vMapUv*.85;
+      vec3 sand=texture2D(wfSand,p).rgb;
+      vec3 ground=(texture2D(wfGrass,p).rgb*wa.x+texture2D(wfDirt,p).rgb*wa.y+sand*wa.z+texture2D(wfStone,p).rgb*wa.w+texture2D(wfSnow,p).rgb*wb.x+texture2D(wfMud,p).rgb*wb.y)/total;
+      float shore=(1.0-smoothstep(.03,.31,abs(wfHeight+.51)))*.48;
+      diffuseColor.rgb*=mix(ground,sand,shore);
+    `);
+  };
+  terrainMaterial.customProgramCacheKey=()=> 'wf-splat-161';
+  function setPaint(data){
+    for(const [tex,bytes] of [[weightsA,data.a],[weightsB,data.b]]){
+      if(tex.image.width!==data.res)tex.image={data:bytes,width:data.res,height:data.res};
+      else tex.image.data.set(bytes);
+      tex.needsUpdate=true;
+    }
+    mapSize.value=data.res;
+  }
   const terrain=new THREE.Mesh(new THREE.BufferGeometry(),terrainMaterial);terrain.castShadow=shadows;terrain.receiveShadow=shadows;scene.add(terrain);
   const waterGeo=new THREE.PlaneGeometry(120,120);waterGeo.rotateX(-Math.PI/2);
   const uv=waterGeo.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*60,uv.getY(i)*60);
@@ -120,7 +145,7 @@ export function create(canvas){
   movingMesh.frustumCulled=false;
   let width=0,height=0;
   return {
-    setTerrain,setHover,
+    setTerrain,setPaint,setHover,
     setHero(state){characters.update(state);},
     setBuild(value){builder=value;terrain.receiveShadow=shadows&&!builder;staticMesh.receiveShadow=shadows&&!builder;movingMesh.receiveShadow=shadows&&!builder;},
     setStatic(data,normals){fill(staticMesh.geometry,data,normals,false);},
