@@ -1,0 +1,5 @@
+# WorldForge v2.1.6 — Texture Compression
+
+Runtime KTX2Loader integration with GPU capability detection, one transcoder worker, per-model JPEG GLB fallback and diagnostics. `?ktx=off` or `?quality=low` uses existing fallback textures. KTX2 variants are enabled only when the manifest marks them ready. The offline build script uses glTF-Transform 4.2.1 and KTX-Software 4.4.0: 1024px ETC1S color maps, UASTC normal maps for house, rock, bridge, portal, barrel and stall. Validates embedded KTX2, mipmaps, normal slot and triangle counts before publication. Existing GLBs, LOD, streaming and gameplay preserved. Initial manifest marks variants pending until conversion actually runs. Local encoder execution unavailable in current environment. JavaScript syntax and six pure tests passed. Physical device test and actual compression measurements outstanding.
+
+Manual build from repo root: install pinned tools, then run `python3 v2.1.6/tools/build-ktx2.py`. Commit generated `v2.1.6/assets/world/*-ktx2.glb` and `manifest.json` to main.
