@@ -1,0 +1,3 @@
+# WorldForge 1.9.2 device acceptance
+
+Open a new empty world. Run Kontrollér banen in World settings; missing goal must be shown. Add goal and crystal, check again, then create an invalid NPC main quest; playtest should block until fixed. Test a valid saved world, import while an active project is dirty, cancel and confirm replacement, edit an official campaign and verify its edited run does not award official completion. Edit, undo, redo, switch to play/menu, reload and verify the recovery draft. Export important worlds first. Only one recovery slot is available. The checker detects structural issues, not pathfinding, balance, or guaranteed completion.

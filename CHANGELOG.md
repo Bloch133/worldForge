@@ -1,3 +1,9 @@
+# WorldForge 1.9.2 — Gameplay & Builder Polish
+
+- Add world structural diagnostics for start, goals, objectives, NPC quests, gates, underwater objects and invalid logic references. Builder playtest blocks invalid spawn/main quests and allows confirmation for warnings; official campaigns retain their normal launch path. This is not a reachability solver.
+- Reset official play identity when returning to the editor; edited campaigns become dirty independent projects. Preserve recovery on pause/visibility/mode changes; reject stale async imports and prompt before replacement. Existing single recovery slot and last-writer-wins same-key storage limitations remain.
+- Real device testing pending; no new assets or changes to combat balance.
+
 # WorldForge 1.9.1 — Performance Optimization
 
 - Reuse sphere topology, generate each ellipsoid vertex and normal once instead of repeatedly evaluating adjacent triangles, reuse dynamic arrays, avoid temporary typed-array copies in Three.js, and cache immutable background geometry. Skip collected crystals and loot before geometry generation, keeping open chests visible. Avoid unused terrain sampling in Three.js and duplicate canvas resize.

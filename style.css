@@ -302,3 +302,6 @@ footer{display:flex;justify-content:space-between;gap:8px;align-items:center;col
 
 /* v1.9.0 local beta diagnostics */
 .beta-diagnostics{display:grid;gap:10px}.beta-diagnostics textarea{box-sizing:border-box;width:100%;min-width:0;resize:vertical;background:#171322;border:1px solid #8c70a9;border-radius:9px;color:#f5e9ff;font:13px/1.5 ui-monospace,monospace;padding:12px}.beta-diagnostics .menu-metrics article strong{font-size:clamp(14px,2.4vw,22px);overflow-wrap:anywhere}.beta-diagnostics label{font-weight:700}.beta-diagnostics .settings-actions button{min-height:44px}
+
+/* v1.9.2 structural world checks */
+.world-check-results{max-height:210px;overflow:auto;overflow-wrap:anywhere;line-height:1.45}.world-check-results:empty{display:none}.world-check-results p{padding:7px 8px;border-left:3px solid #91c6ae;margin:4px 0;background:#211e2c;font-size:12px}.world-check-results .world-check-warning{border-color:#e6c46a;color:#fff0c1}.world-check-results .world-check-error{border-color:#ff8e86;color:#ffd9d4}

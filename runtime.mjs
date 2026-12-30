@@ -74,3 +74,29 @@ export function resolutionFor(width,height,deviceRatio,scale,mode,coarse){
 }
 
 export function dynamicVisible(kind,play,taken,opened){return !play||!(kind==='crystal'&&taken||kind==='loot'&&opened);}
+
+// v1.9.2: world checks and editor safety helpers.
+export function runIdentity(playId,currentId,name){return playId||currentId||'custom:'+String(name||'Min verden');}
+
+export function inspectWorld(w,api){
+ const issues=[],add=(severity,code,message)=>issues.push({severity,code,message});
+ const objects=Array.isArray(w?.placed)?w.placed:[],spawn=w?.spawn;
+ if(!spawn||!api.bounds(spawn.x,spawn.z)||api.height(spawn.x,spawn.z)<=api.water+.04)add('error','spawn','Startpositionen skal ligge på tørt land inden for verdenen.');
+ else if(objects.some(o=>api.contains(o,spawn.x,spawn.z,.18)))add('error','spawn-blocked','Et objekt blokerer startpositionen. Flyt objektet eller startpunktet.');
+ const goals=objects.filter(o=>o.obj==='goal'),crystals=objects.filter(o=>o.obj==='crystal'),switches=objects.filter(o=>o.obj==='switch');
+ if(!goals.length)add('warning','goal','Der mangler et rødt målflag. Banen kan testes, men ikke gennemføres.');
+ if(goals.length>1)add('warning','goals','Der er flere målflag. Kontrollér hvilken afslutning du ønsker.');
+ if(w?.mission==='collect'&&!crystals.length)add('warning','crystals','Krystalmissionen har ingen krystaller.');
+ if(w?.mission==='switches'&&!switches.length)add('warning','switches','Kontaktmissionen har ingen kontakter.');
+ for(const o of objects){
+  if(o.obj==='npc'&&o.npc?.quest?.enabled){const issue=api.questIssue(o.npc.quest,objects);if(issue)add(o.npc.quest.kind==='main'?'error':'warning','quest','NPC '+String(o.npc.name||o.id)+': '+issue);}
+  if(o.obj==='gate'&&!switches.some(s=>(s.channel||1)===(o.channel||1))&&!(w.logic||[]).some(r=>r.action==='openGate'&&r.target===o.id||r.action==='channel'&&r.channel===o.channel))add('warning','gate','Port på kanal '+(o.channel||1)+' har ingen synlig kontakt eller åbningsregel.');
+  if(o.obj!=='bridge'&&api.height(o.x,o.z)<=api.water+.04)add('warning','underwater','Objekt '+o.obj+' ('+o.id+') ligger i vand.');
+ }
+ for(const r of w?.logic||[]){const issue=api.logicIssue(r,objects);if(issue)add('warning','logic','Logik '+String(r.title||r.id)+': '+issue);}
+ return issues;
+}
+
+export function shouldRecover(dirty,pending,world,mode,force=false){return !!(world&&dirty&&(pending||force)&&(mode==='build'||force));}
+
+export function importStillCurrent(request,current,revision,expectedRevision){return request===current&&revision===expectedRevision;}
