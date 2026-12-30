@@ -6,3 +6,5 @@
 - Camera and editing modes separated, right mouse orbit, two-finger pinch/orbit, cancellation and visibility handling. Static props are repositioned when a sculpt gesture ends; terrain changes are previewed at a throttled rate during the gesture.
 - Existing worlds migrate from earlier seeds; schema 2 extended with optional paint data; versioned localStorage remains. Free object placement and IndexedDB are not yet implemented. Online publishing remains blocked for schema 2.
 - Device/browser visual testing, actual GLSL compilation and frame-rate benchmarking pending.
+
+- A 120 ms touch start grace period prevents accidental brush marks when a two-finger camera gesture begins. Quick single taps still paint on release.

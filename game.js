@@ -247,15 +247,16 @@ function refreshStroke(now,force=false){
     else engine.setTerrain(T.makeMesh(world,false));
   }else if(!flat)rebuild();
 }
-function beginStroke(hit,id){
+function beginStroke(hit,id,delayed=false){
   if(!hit)return;
   // Save the before-state once; a cancelled/no-op gesture leaves history unchanged.
-  stroke={id,settings:brushSettings(hit),hit,lastHit:hit,before:clone(world),changed:false,pending:false,lastTick:performance.now(),lastRefresh:-Infinity};
-  hover=hit;stamp(hit);refreshStroke(performance.now());
+  stroke={id,settings:brushSettings(hit),hit,lastHit:hit,before:clone(world),changed:false,pending:false,lastTick:performance.now(),lastRefresh:-Infinity,initial:hit,started:!delayed};
+  hover=hit;if(!delayed){stamp(hit);refreshStroke(performance.now());}
 }
+function startDelayedStroke(){if(!stroke||stroke.started)return;stroke.started=true;stamp(stroke.initial);if(stroke.hit){for(const p of T.strokePoints(stroke.initial,stroke.hit,stroke.settings.radius))stamp(p);stroke.lastHit=stroke.hit;}stroke.lastTick=performance.now();}
 function moveStroke(hit){
   if(!stroke)return;
-  stroke.hit=hit;hover=hit;
+  stroke.hit=hit;hover=hit;if(!stroke.started)return;
   if(!hit){stroke.lastHit=null;return;}
   const points=T.strokePoints(stroke.lastHit,hit,stroke.settings.radius);
   for(const p of points)stamp(p);
@@ -264,6 +265,7 @@ function moveStroke(hit){
 }
 function tickStroke(now){
   if(!stroke)return;
+  if(!stroke.started){if(now-stroke.lastTick<120)return;startDelayedStroke();}
   if(stroke.hit&&now-stroke.lastTick>=65){stamp(stroke.hit);stroke.lastTick=now;stroke.lastHit=stroke.hit;}
   refreshStroke(now);
 }
@@ -282,7 +284,7 @@ canvas.addEventListener('pointerdown',ev=>{
   if(canvasPointers.size>=2){finishStroke();drag=null;pinch=pair();gestureLock=true;hover=null;return;}
   if(gestureLock)return;
   const orbit=mode==='play'||editorInput==='camera'||ev.button===2||ev.button===1;
-  if(mode==='build'&&!orbit&&isTerrainTool()){beginStroke(pick(ev),ev.pointerId);return;}
+  if(mode==='build'&&!orbit&&isTerrainTool()){beginStroke(pick(ev),ev.pointerId,ev.pointerType==='touch');return;}
   drag={id:ev.pointerId,x:ev.clientX,y:ev.clientY,lastX:ev.clientX,lastY:ev.clientY,moved:false,orbit};
 });
 canvas.addEventListener('pointermove',ev=>{
@@ -298,7 +300,7 @@ canvas.addEventListener('pointermove',ev=>{
 function endPointer(ev,cancel){
   if(!canvasPointers.has(ev.pointerId))return;
   canvasPointers.delete(ev.pointerId);
-  if(stroke&&stroke.id===ev.pointerId){if(!cancel)moveStroke(pick(ev));finishStroke();}
+  if(stroke&&stroke.id===ev.pointerId){if(!cancel){startDelayedStroke();moveStroke(pick(ev));}finishStroke();}
   if(drag&&drag.id===ev.pointerId){if(!cancel&&!drag.orbit&&!drag.moved&&!gestureLock){const hit=pick(ev);hover=hit;edit(hit);}drag=null;}
   if(gestureLock){pinch=pair();if(canvasPointers.size===0)gestureLock=false;}
 }
