@@ -1,6 +1,6 @@
 # Character animation v1.9.3 – validation
 
-This experimental branch preserves the seven original animation clips and both GLBs. It does not change player movement, physics, collision, saves or weapons. Walking and running share a normalized phase; upper and lower tracks are blended separately. Attack has an upper-body override while grounded, and the original Jump clip is sampled by vertical velocity for rise/fall. Landing and Build use the original progress parameters. The chest lean is bounded and restored before every mixer evaluation.
+This experimental branch preserves the seven original animation clips and both GLBs. It does not change player movement, physics, collision, saves or weapons. Walking and running share a normalized phase; upper and lower tracks are blended separately. Attack has an upper-body override while grounded, and Jump and the new runtime-keyed Fall clip are sampled separately by vertical velocity. Landing and Build use the original progress parameters with enhanced motion. Idle, walk, run, attack and build are derived from the source clips with bounded rotation/bob changes; Sprint is a faster, stronger derivative of Run for visual preview only. The chest lean is bounded and restored before every mixer evaluation.
 
 ## Run locally
 
@@ -16,4 +16,4 @@ From the branch root run `python -m http.server 8000`, then open `http://localho
 
 ## Deferred
 
-Authored new idle/walk/run/sprint/fall clips, true two-bone foot IK, sprint gameplay/control, weapon-specific clips, and skin weights/gear repair require additional asset and real-device validation. The present work is an animation-controller upgrade, not a replacement character model.
+Independently authored replacement GLB assets, true two-bone foot IK, sprint gameplay/control, weapon-specific clips, and skin weights/gear repair require additional asset and real-device validation. The present work upgrades the controller and runtime clip variants, not the underlying character model. Use ?originalClips to compare source clip movement with the new variants in the same controller. Run node tests/animation-overhaul.test.mjs to check state logic.
