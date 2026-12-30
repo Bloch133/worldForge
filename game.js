@@ -251,7 +251,7 @@ function syncObjectPanel(){
  $('objectSelection').textContent=draft?(draft.id?'Ændring af '+draft.obj:'Placering: '+draft.obj):selected?'Valgt: '+selected.obj:O.KINDS.includes(tool)?'Nyt objekt: '+tool:'Tryk på et objekt';
  $('objectRotation').value=p?p.rotation:placementRot;$('rotationValue').textContent=Math.round(p?p.rotation:placementRot)+'°';
  $('objectScale').value=p?p.scale:placementScale;$('scaleValue').textContent=Math.round((p?p.scale:placementScale)*100)+' %';
- $('confirmObject').disabled=!draft;$('cancelObject').disabled=!draft&&!selected;
+ $('confirmObject').disabled=!draft;$('cancelObject').disabled=!draft&&!selected;$('placementBar').hidden=mode!=='build'||editorInput!=='edit'||!draft||isTerrainTool();$('stageConfirm').disabled=!draft||!!(draft&&objectError(draft));$('stagePlacementStatus').textContent=draft?(objectError(draft)||'Klar til placering'):'';
  for(const id of ['moveObject','copyObject','deleteObject'])$(id).disabled=!selected;
  $('placementStatus').textContent=draft?(objectError(draft)||'Klar til at bekræfte'):'Tryk i verden for at vælge placering.';
 }
@@ -284,13 +284,13 @@ $('objectRotation').oninput=ev=>setTransform('rotation',+ev.target.value);
 $('objectScale').oninput=ev=>setTransform('scale',+ev.target.value);
 $('snapObjects').onchange=ev=>{snapObjects=ev.target.checked;};
 $('randomNature').onchange=ev=>{randomNature=ev.target.checked;};
-$('confirmObject').onclick=commitObject;
+$('confirmObject').onclick=commitObject;$('stageConfirm').onclick=commitObject;$('stageCancel').onclick=()=>{clearObjectSelection();syncObjectPanel();};
 $('cancelObject').onclick=()=>{clearObjectSelection();syncObjectPanel();};
 $('selectObject').onclick=()=>{finishStroke();tool='select';setEditorInput('edit');syncObjectPanel();};
 $('moveObject').onclick=()=>{if(!selection())return;tool='move';setEditorInput('edit');status('Tryk på den nye placering');};
 $('copyObject').onclick=()=>{const o=selection();if(!o||o.obj==='goal'){status('Mål kan ikke kopieres.');return;}draft={...o,id:'',x:O.snap(clamp(o.x+.9*o.scale,-10.9,10.9),snapObjects)};tool=o.obj;selectedId=null;syncObjectPanel();};
 $('deleteObject').onclick=deleteSelected;
-window.addEventListener('keydown',ev=>{if(mode!=='build'||/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName))return;if(ev.key==='Escape'){clearObjectSelection();syncObjectPanel();}if(ev.key.toLowerCase()==='r'){ev.preventDefault();setTransform('rotation',O.angle((draft||selection())?.rotation??placementRot+0)+15>360?0:O.angle(((draft||selection())?.rotation??placementRot)+15));}if(ev.key==='Enter'&&draft){ev.preventDefault();commitObject();}if(ev.key==='Delete')deleteSelected();});
+window.addEventListener('keydown',ev=>{if(mode!=='build'||/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName))return;if(ev.key==='Escape'){clearObjectSelection();syncObjectPanel();}if(ev.key.toLowerCase()==='r'){ev.preventDefault();setTransform('rotation',O.angle(((draft||selection())?.rotation??placementRot)+15));}if(ev.key==='Enter'&&draft){ev.preventDefault();commitObject();}if(ev.key==='Delete')deleteSelected();});
 
 function setMode(m){finishStroke();clearObjectSelection();resetCanvasInput();closeMobileMenu();$('mobileMission').setAttribute('aria-expanded','false');document.querySelector('.hud').classList.remove('mission-open');mode=m;clearInput();taken.clear();channels.clear();opened.clear();rewarded=false;unlocked=false;closeHub();$('restart').hidden=m!=='play';won=false;noticePause=false;elapsed=0;health=3;checkpoint={...world.spawn};resetPlayer();zoom=1;hover=null;$('notice').hidden=true;app.classList.toggle('playing',m==='play');$('build').classList.toggle('active',m==='build');$('play').classList.toggle('active',m==='play');$('touchControls').hidden=m!=='play';$('editorModes').hidden=m!=='build';setEditorInput('edit');$('modeTag').textContent=(m==='build'?'CREATOR MODE':'ADVENTURE MODE')+(flat?' · 2D':engine?' · 3D':' · Legacy');$('help').textContent=m==='build'?'Pensel: hold og træk · Kamera: skift til kamera eller brug to fingre':'Joystick eller WASD · Hop · Træk: kamera';rebuild();sync();status((m==='play'?'Eventyret begynder!':'Klar til at bygge')+(flat?' · 2D-reservetilstand':''));if(m==='play')canvas.focus({preventScroll:true});}
 let last=performance.now(), hudTime=0;
@@ -302,7 +302,7 @@ function setEditorInput(value){
   if(value!==editorInput)finishStroke();
   editorInput=value;hover=null;previewSignature='';
   $('editInput').classList.toggle('active',value==='edit');$('cameraInput').classList.toggle('active',value==='camera');
-  $('editInput').setAttribute('aria-pressed',String(value==='edit'));$('cameraInput').setAttribute('aria-pressed',String(value==='camera'));
+  $('editInput').setAttribute('aria-pressed',String(value==='edit'));$('cameraInput').setAttribute('aria-pressed',String(value==='camera'));if(world)syncObjectPanel();
 }
 $('editInput').onclick=()=>setEditorInput('edit');$('cameraInput').onclick=()=>setEditorInput('camera');
 function stamp(hit){
