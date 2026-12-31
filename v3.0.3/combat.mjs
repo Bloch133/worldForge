@@ -1,0 +1,39 @@
+import {createEnemy} from '../v2.1.13/enemies.mjs';
+// WorldForge fantasy melee combat, independent of renderer.
+export const WEAPONS={sword:{name:'Sværd',damage:1,range:.85,arc:1.04,cooldown:.48,duration:.46},hammer:{name:'Hammer',damage:2,range:.75,arc:1.30,cooldown:.85,duration:.76}};
+export const AIR_IMPACT=.42;
+export const weaponKey=v=>v==='hammer'?'hammer':'sword';
+export function createCombat(objects){return {enemies:new Map(objects.filter(o=>o.obj==='enemy').map(o=>[o.id,createEnemy(o)])),nextAttack:0,swing:null,defeated:0,attackCount:0};}
+export function enemyPosition(o,time){const d=Math.sin(time*1.6+o.z)*.32*o.scale,a=o.rotation*Math.PI/180;return {x:o.x+d*Math.cos(a),z:o.z-d*Math.sin(a)};}
+export function canAttack(state,player,time){return time>=state.nextAttack&&!(player.grounded===false&&player.airAttackUsed);}
+function hit(state,player,objects,time,scale,height,blocked){
+ const a=state.swing;
+ if(!a||a.resolved)return {hits:0,kills:0};
+ a.resolved=true;
+ let hits=0,kills=0;
+ for(const o of objects){
+  const e=state.enemies.get(o.id);if(!e||e.hp<=0)continue;
+  const dx=e.x-player.x,dz=e.z-player.z,d=Math.hypot(dx,dz),angle=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(angle-a.dir),Math.cos(angle-a.dir));
+  const vertical=player.y-height({...o,x:e.x,z:e.z}),normalHeight=.65*o.scale+.35*scale;
+  const inHeight=a.air?vertical>=-normalHeight&&vertical<=Math.max(normalHeight,1.7+.35*scale):Math.abs(vertical)<=normalHeight;
+  if(d>a.reach+.25*o.scale||(d>.15&&Math.abs(delta)>a.arc)||!inHeight||blocked(player,e,o))continue;
+  e.hp=Math.max(0,e.hp-a.damage);e.flashUntil=time+.20;hits++;if(!e.hp){kills++;state.defeated++;}
+ }
+ return {hits,kills};
+}
+export function swing(state,player,objects,time,weapon,scale,height,blocked=()=>false){
+ if(!canAttack(state,player,time))return {started:false,hits:0,kills:0};
+ const w=WEAPONS[weaponKey(weapon)],air=player.grounded===false,reach=w.range*(.75+.5*scale),dir=player.dir;
+ const duration=air?Math.max(.44,w.duration):w.duration;
+ state.nextAttack=time+Math.max(w.cooldown,duration);
+ state.swing={start:time,end:time+duration,impact:time+(air?duration*AIR_IMPACT:0),dir,weapon:weaponKey(weapon),reach,arc:w.arc,air,damage:w.damage*(air?2:1),resolved:false,animationIndex:(state.attackCount||0)%3};
+ if(air){player.airAttackUsed=true;return {started:true,air:true,pending:true,hits:0,kills:0};}
+ state.attackCount=(state.attackCount||0)+1;
+ return {started:true,air:false,...hit(state,player,objects,time,scale,height,blocked)};
+}
+export function tickAttack(state,player,objects,time,scale,height,blocked=()=>false){
+ const a=state.swing;
+ if(!a?.air||a.resolved||time<a.impact)return null;
+ return {air:true,...hit(state,player,objects,time,scale,height,blocked)};
+}
+export function progress(state,time){const a=state.swing;return a&&time>=a.start&&time<a.end?(time-a.start)/(a.end-a.start):-1;}
