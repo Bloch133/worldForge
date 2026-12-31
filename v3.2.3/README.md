@@ -1,0 +1,3 @@
+# WorldForge 3.2.3 — Slime Death Animation
+
+On lethal melee or landing attack, a slime immediately stops attacking and counts as defeated. Its existing GLB squashes for 0.18 seconds with closed eyes and open mouth, then disappears into nine cosmetic jelly fragments and a shrinking puddle. Fragments travel outward, fall and flatten on terrain, shrinking away within 1.65 seconds. No new enemies or damage/slow effects; earlier movement trails and projectiles remain. Up to 16 concurrent bursts using existing projectile effect batch and 2D fallback. No new assets. Isolated logic and syntax tests passed; visual browser/iPhone verification pending.
