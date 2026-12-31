@@ -1,4 +1,4 @@
-// WorldForge 3.0.1 – distance-driven procedural locomotion for the 001 rig.
+// WorldForge 3.0.3 – refined distance-driven locomotion, airborne poses and combat.
 // No root motion or physics changes. All targets are in model metres.
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -13,8 +13,9 @@ export function gaitFoot(phase,cycle,stance,lift,running=0){
  const t=(p-stance)/(1-stance),t2=t*t,t3=t2*t;
  // Match stance velocity at toe-off and at heel contact. No sudden speed reversal.
  const z=(2*t3-3*t2+1)*(-travel*.5)+(-2*t3+3*t2)*(travel*.5)+(2*t3-3*t2+t)*(-cycle*(1-stance));
- const walkY=lift*Math.sin(Math.PI*t)**1.5;
- const runY=lift*Math.sin(Math.PI*t)**1.5*(1+.35*Math.sin(2*Math.PI*t));
+ const walkY=lift*Math.sin(Math.PI*t)**2;
+ // Run: heel recovery peaks early, then the knee drives forward and the foot extends.
+ const runY=lift*Math.sin(Math.PI*t)**1.7*(1+.42*Math.sin(2*Math.PI*t));
  return {z,y:mix(walkY,runY,running),plant:false,roll:mix(13,36,running)*Math.sin(Math.PI*t)*Math.cos(Math.PI*t)};
 }
 export const SWORD_ATTACKS=['Slash R-L','Slash L-R','Overhead','Rising slash','Thrust'];
@@ -61,7 +62,7 @@ export function createMotion(T,model){
   const L=lv.length(),M=fv.length();
   target.copy(a).add(lv).add(fv);
   target.y+=rest.get('Hips').p.y-b('Hips').position.y+lift;
-  target.z+=offset;
+  target.z+=offset+rest.get('Hips').p.z-b('Hips').position.z;
   dir.copy(target).sub(a);const d=clamp(dir.length(),Math.abs(L-M)+.002,L+M-.001);dir.normalize();
   pole.set(0,0,1).addScaledVector(dir,-dir.z).normalize();
   const along=(L*L-M*M+d*d)/(2*d),height=Math.sqrt(Math.max(0,L*L-along*along));
@@ -102,13 +103,17 @@ export function createMotion(T,model){
   for(const n of names){b(n).position.copy(rest.get(n).p);b(n).quaternion.copy(rest.get(n).q);}
   const f0=((phase%1)+1)%1;
   const half=f0%.5,flightT=stance<.5&&half>stance?clamp((half-stance)/(.5-stance)):0;
-  const bounce=run*Math.sin(Math.PI*flightT)*.085;
+  const bounce=run*Math.sin(Math.PI*flightT)**2*.075;
   const bob=movement*(mix(.018,.04,run)*(.5-.5*Math.cos(theta*2))+bounce);
   const crouch=.09*Math.sin(Math.PI*land);
-  b('Hips').position.y=rest.get('Hips').p.y-movement*mix(.088,.125,run)+bob-crouch-.045*air;
+  const breath=(1-movement)*(1-air)*Math.sin(clock*Math.PI*2/3.2);
+  // Subtle breathing, a stable walking pelvis, and a distinct running flight lift.
+  b('Hips').position.y=rest.get('Hips').p.y-movement*mix(.088,.125,run)+bob-crouch-.045*air+.005*breath;
+  b('Hips').position.z=rest.get('Hips').p.z+.012*run*movement;
   const sway=Math.sin(theta)*movement,stateVy=s.vy;
   pose('Spine',mix(2,17,run)*movement,2*sway,2.4*sway);
-  pose('Chest',mix(1,12,run)*movement,-sway*mix(9,15,run),-2*sway);
+  pose('Chest',mix(1,12,run)*movement+.6*breath,-sway*mix(9,15,run),-2*sway);
+  pose('L_Shoulder',0,-2.5*sway,1.5*sway);pose('R_Shoulder',0,-2.5*sway,1.5*sway);
   pose('Head',-mix(2,19,run)*movement,2*sway,1*sway);
   let armL=0,armR=0,bendL=12,bendR=14,spreadL=10,spreadR=10,twistR=0;
   for(const [s,off] of [['L',0],['R',.5]]){
@@ -116,13 +121,19 @@ export function createMotion(T,model){
     let z=foot.z*movement,y=foot.y*movement,roll=foot.roll;
     // Tuck knees while rising, extend for contact while falling.
     const rising=clamp((Number(stateVy)||0)/5,0,1),falling=clamp(-(Number(stateVy)||0)/5,0,1);
-    z=mix(z,(s==='L'?.10:-.10)*(1-falling*.65)+.08*rising,air);
-    y=mix(y,.11+.14*rising-.08*falling,air);roll=mix(roll,12*(1-falling),air);
+    // Lift both feet during the actual running flight interval, independent of gameplay jumping.
+    y+=bounce*movement;
+    const lead=s==='L'?1:-1;
+    z=mix(z,lead*(.13-.09*falling)+.11*rising,air);
+    y=mix(y,.13+.14*rising+.035*lead*(1-falling)-.095*falling,air);
+    roll=mix(roll,18*rising-8*falling,air);
     leg(s,z,y,roll);
     const swing=-Math.cos((phase+off)*Math.PI*2-.25)*mix(29,53,run)*movement+run*13*movement;
     if(s==='L')armL=swing;else armR=swing;
   }
-  bendL=mix(18,80,run)*movement+12*(1-movement);bendR=mix(22,76,run)*movement+14*(1-movement);
+  // Elbows compress on the forward swing and extend on the return instead of locking at one angle.
+  bendL=mix(18,76,run)*movement+12*(1-movement)+Math.cos(theta-.25)*mix(4,12,run)*movement;
+  bendR=mix(22,72,run)*movement+14*(1-movement)-Math.cos(theta-.25)*mix(4,12,run)*movement;
   armL=mix(armL,25+35*clamp((Number(stateVy)||0)/5),air);
   armR=mix(armR,32+25*clamp((Number(stateVy)||0)/5),air);
   spreadL=spreadR=mix(10,27,air);
@@ -137,6 +148,7 @@ export function createMotion(T,model){
     pose('Head',-mix(2,19,run)*movement-lean*.35*w,-torso*.28*w,0);
   }
   arm('L',armL,spreadL,bendL);arm('R',armR,spreadR,bendR,twistR);
+  pose('L_Hand',0,0,2*breath); // weapon hand/socket orientation stays unchanged
   lastPose=striking?strikeName:building?'Build':!grounded?(Number(stateVy)<0?'Fall':'Jump'):land>.05?'Land':run>.5?'Run':speed>.035?'Walk':'Idle';
   last={now,x:s.x,y:s.y,z:s.z,gait:s.gaitDistance,grounded,mode:s.mode};
   return lastPose;
