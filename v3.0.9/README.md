@@ -1,0 +1,5 @@
+# WorldForge 3.0.9 — Pine Tree 102.1
+
+Upload `102-pine-tree.glb` (3,964,184 bytes; SHA-256 257f5d62a3da810aa9ac093970c56e284a5a6aa33a7b19acb4dbc217d0efef72) to `v3.0.9/assets/nature/102-pine-tree.glb`. The GLB has four LOD scenes, default scene 0. Local file picker available. Oak continues loading from v3.0.8/assets/nature/101-oak-tree.glb; no re-upload of Oak or hero required if already on GitHub. Legacy fallback retained for both trees.
+
+Pine LOD triangle counts: 23999,9999,2999,600. Source height 4 m, pivot at ground, width 2.92 m, depth 2.73 m. Trunk collider radius .48 m and height 1.15 m, scaled by 2.18/4 to legacy world height. 2K/2K/1K/512 textures, metallic zero, roughness .95. Texture shade compression reduces baked lighting, not guaranteed completely removed. LOD 0–2 are not watertight after welding; no degenerate triangles; LOD 1 has more vertices than LOD 0 due to per-face UV rebaking. GPU/runtime and collision performance not tested in Safari. All prior character, combat and oak settings retained.
