@@ -1,8 +1,8 @@
+import {build201,COUNTS} from './slime-glb.mjs';
 import {facePose,faceRole,makeJelly,makeFace} from '../v3.1.1/slime-material.mjs';
 // WorldForge #201: four authored LODs, independent masked facial meshes.
-const URL_201=new URL('./assets/enemies/201-slime.glb?v=3111',import.meta.url).href;
-const LOADER='https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js';
-export const COUNTS=[4342,2314,1098,692];
+const URL_201=new URL('../v3.1.0/assets/enemies/201-slime.glb?rev=3fae303',import.meta.url).href;
+export {COUNTS};
 export const SLIME_SCALE=.82;
 export const isSlime=o=>o?.obj==='enemy'&&(o.enemy?.type||'slime')==='slime';
 export function selectLevel(distance,scale=1,previous=0,factor=1){
@@ -14,56 +14,20 @@ export function selectLevel(distance,scale=1,previous=0,factor=1){
 }
 export function createSlimes(T,scene,profile,onReady){
  const root=new T.Group();root.name='WorldForge Slime 201';scene.add(root);
- const live=new Map();let templates=null,state='idle',error='',task=null,items=[],required=false,lodFactor=1,retryAt=0;
- function validate(gltf){
-  if(gltf.scenes.length!==4)throw Error('Slime GLB: expected four LOD scenes');
-  const faceMaterials=new Map(),oldMaterials=new Set();
-  const levels=gltf.scenes.map((s,i)=>{
-   s.updateMatrixWorld(true);
-   let count=0;const meshes=[];
-   s.traverse(m=>{if(m.isMesh){meshes.push(m);count+=(m.geometry.index?.count||m.geometry.attributes.position.count)/3;}});
-   if(count!==COUNTS[i]||meshes.length!==4)throw Error('Slime LOD '+i+': invalid triangle or mesh count');
-   // Resolve authored mesh identities through parser metadata, not uniquified display names.
-   const role=m=>{
-    const ref=gltf.parser?.associations?.get(m);
-    const authored=gltf.parser?.json?.meshes?.[ref?.meshes]?.name;
-    return faceRole({name:authored})||faceRole(m);
-   };
-   const body=meshes.find(m=>!m.morphTargetInfluences?.length&&m.geometry?.attributes.position);
-   const eyes=meshes.filter(m=>['left','right'].includes(role(m))),mouth=meshes.find(m=>role(m)==='mouth');
-   // Morph names plus local eye position provide a second identity route.
-   if(eyes.length!==2){eyes.length=0;for(const m of meshes){if(m===body||m===mouth||!m.morphTargetInfluences?.length)continue;eyes.push(m);}}
-   eyes.sort((a,b)=>{a.geometry.computeBoundingBox();b.geometry.computeBoundingBox();return (a.geometry.boundingBox.min.x+a.geometry.boundingBox.max.x)-(b.geometry.boundingBox.min.x+b.geometry.boundingBox.max.x);});
-   if(!body||eyes.length!==2||!mouth||[...eyes,mouth].some(m=>m.morphTargetInfluences?.length!==1))throw Error('Slime face morphs missing');
-   const bounds=new T.Box3().setFromObject(body),size=bounds.getSize(new T.Vector3());
-   if(Math.abs(size.y-.72)>.05||Math.abs(bounds.min.y)>.025)throw Error('Slime pivot or height invalid');
-   oldMaterials.add(body.material);body.material=makeJelly(T,body.material,profile);
-   for(const m of [...eyes,mouth]){const source=m.material;oldMaterials.add(source);if(!faceMaterials.has(source))faceMaterials.set(source,makeFace(T,source));m.material=faceMaterials.get(source);m.userData.wfFaceRole=m===mouth?'mouth':m===eyes[0]?'left':'right';}
-   for(const m of meshes){m.castShadow=false;m.receiveShadow=false;}
-   return s;
-  });
-  for(const m of oldMaterials)m.dispose();
-  return levels;
- }
- function optimizeTextures(scenes){
-  const textures=new Set();for(const s of scenes)s.traverse(m=>{if(m.isMesh&&m.material.map)textures.add(m.material.map);});
-  const limit=profile.safe||profile.low?512:profile.mobile?1024:2048;
-  for(const t of textures){const im=t.image,w=im?.width||0,h=im?.height||0;if(Math.max(w,h)<=limit)continue;
-   const c=document.createElement('canvas'),ratio=limit/Math.max(w,h);c.width=Math.max(1,Math.round(w*ratio));c.height=Math.max(1,Math.round(h*ratio));const ctx=c.getContext('2d');if(!ctx)continue;ctx.drawImage(im,0,0,c.width,c.height);t.image=c;t.needsUpdate=true;
-  }
- }
+ const live=new Map();let templates=null,state='idle',error='',task=null,items=[],required=false,lodFactor=1;
+ function report(status,detail=''){state=status;error=status==='failed'?detail:'';window.WFSlime201Status={status,detail,error,counts:COUNTS};window.dispatchEvent(new CustomEvent('wfslime201',{detail:window.WFSlime201Status}));}
  function prepare(objects){
-  if(!objects.some(isSlime)||templates||task||performance.now()<retryAt)return;
-  state='loading';window.WFSlime201Status={status:state};
-  task=import(LOADER).then(async({GLTFLoader})=>{
+  if(!objects.some(isSlime)||templates||task)return;
+  report('loading','Indlæser slimmonster #201…');
+  task=(async()=>{
    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),18000);let buf;
    try{const response=await fetch(URL_201,{signal:ctrl.signal,cache:'no-store'});if(!response.ok)throw Error('201-slime.glb: HTTP '+response.status);buf=await response.arrayBuffer();}finally{clearTimeout(timer);}
-   const gltf=await new GLTFLoader().parseAsync(buf,new URL('.',URL_201).href);
-   templates=validate(gltf);optimizeTextures(templates);state='ready';window.WFSlime201Status={status:state,counts:COUNTS,material:'wet-jelly-311',source:URL_201};onReady();
-  }).catch(err=>{templates=null;state='failed';error=String(err.message||err);window.WFSlime201Status={status:state,error};console.warn('Slime 201 unavailable',err);retryAt=performance.now()+8000;onReady();}).finally(()=>{task=null;});
+   templates=await build201(T,buf,profile,makeJelly,makeFace);
+   report('ready','Slimmonster #201 aktivt');
+  })().catch(err=>{templates=null;report('failed',String(err.message||err));console.warn('Slime 201 unavailable',err);}).then(()=>{try{onReady();}catch(e){console.warn('Slime ready callback',e);}});
  }
- function begin(objects){required=objects.some(isSlime);if(state==='failed'){retryAt=0;error='';}prepare(objects);}
- function end(){required=false;items=[];for(const x of live.values())root.remove(x.root);live.clear();}
+ function begin(objects){required=objects.some(isSlime);if(state==='failed'){task=null;error='';}prepare(objects);}
+ function end(){required=false;}
  function status(){return {total:required?1:0,done:required&&['ready','failed'].includes(state)?1:0,failed:required&&state==='failed'?['slime']:[],ready:!required||state==='ready'||state==='failed'};}
  function setItems(next){items=next;}
  function update(cam,now,reduce=false){
