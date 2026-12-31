@@ -1,0 +1,1 @@
+Upload the approved Runway model as 106-log.glb. Runtime handles fit, texture size and attempted four LOD slots.

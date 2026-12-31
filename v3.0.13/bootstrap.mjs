@@ -1,0 +1,60 @@
+import {PROFILE} from '../v2.1.13/asset-profile.mjs';
+window.WFAssetProfile=PROFILE;
+import * as chunks from '../v2.1.13/chunks.mjs';
+window.WFChunks=chunks;
+import * as cpu from '../v2.1.13/cpu-memory.mjs';
+window.WFCPU=cpu;
+import * as adaptive from '../v2.1.13/adaptive.mjs';
+window.WFAdaptive=adaptive;
+import * as mobile from '../v2.1.13/mobile.mjs';
+window.WFMobile=mobile;
+import * as monitor from '../v2.1.13/performance-monitor.mjs';
+window.WFMonitor=monitor;
+import * as visibility from '../v2.1.13/visibility.mjs';
+window.WFVisibility=visibility;
+// Load a pinned renderer; old gameplay remains available if the dependency cannot load.
+import {createStorage} from '../v2.1.13/storage.mjs';
+import * as scale from '../v2.1.13/scale.mjs';
+import * as combat from '../v3.0.3/combat.mjs';
+window.WFCombat=combat;
+import * as enemies from '../v2.1.13/enemies.mjs';
+window.WFEnemies=enemies;
+import * as npcs from '../v2.1.13/npcs.mjs';
+window.WFNpcs=npcs;
+import * as quests from '../v2.1.13/quests.mjs';
+window.WFQuests=quests;
+import * as inventory from '../v2.1.13/inventory.mjs';
+window.WFInventory=inventory;
+import * as logic from '../v2.1.13/logic.mjs';
+window.WFLogic=logic;
+import * as adventures from '../v2.1.13/adventures.mjs';
+window.WFAdventures=adventures;
+import * as runtime from '../v2.1.13/runtime.mjs';
+window.WFRuntime=runtime;
+import * as menu from '../v2.1.13/menu.mjs';
+window.WFMenu=menu;
+window.WFScale={...scale,tuning(value){const t=scale.tuning(value);return new URLSearchParams(location.search).has('originalSpeed')?t:{...t,speed:Math.min(t.speed,3.8*t.scale*1.55/1.8)};}};
+import * as camera from '../v2.1.13/camera.mjs';
+window.WFCamera=camera;
+import * as terrain from '../v2.1.13/terrain.mjs';
+window.WFTerrain=terrain;
+import * as objects from './objects.mjs';
+import {allObjects} from '../v3.0.11/rock-104.mjs';
+window.WFObjects=allObjects(objects);
+let ls,idb;try{ls=window.localStorage;}catch{}try{idb=window.indexedDB;}catch{}
+const bootStatus=document.getElementById('bootError');if(bootStatus)bootStatus.textContent='Åbner lokal lagring…';
+window.WFStorage=await createStorage({idb,ls});if(bootStatus)bootStatus.textContent='Indlæser grafikmotor…';
+const params=new URLSearchParams(location.search);
+if(!params.has('legacy')&&!params.has('2d')){
+  try{
+    let timer;try{const mod=await Promise.race([import('./engine.mjs'),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('3D loader timeout')),9000);})]);window.WFThree=mod;}finally{clearTimeout(timer);}
+  }catch(e){console.warn('Three.js unavailable; using legacy renderer.',e);}
+}
+function load(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('Could not load '+src));document.body.append(s);});}
+try{
+  if(bootStatus)bootStatus.textContent='Klargør spil og styring…';await load('../v3.0.13/game.js');
+  if(!window.WFReady)throw Error('Spillet kunne ikke initialiseres. Brug reservegrafik.');
+  try{await load('./online.js');}catch(e){console.warn('Optional online client unavailable; local game remains available.',e);}
+}catch(e){
+  const n=document.getElementById('bootError');if(n)n.textContent=e.message;
+}
