@@ -1,0 +1,5 @@
+# WorldForge 3.0.11 — Rock 104.1
+
+Upload `104-rock.glb` (981740 bytes; SHA-256 5dff876bc2fdec6047df9d9a76c4650eb7fcb1344e329eb93f7e0956a87a251c) to `v3.0.11/assets/nature/104-rock.glb`. Default scene displays only LOD 0; all four authored LOD scenes included. Local picker and legacy fallback available. Existing hero, oak, pine and bush paths unchanged; gameplay script remains v3.0.10/game.js.
+
+Triangles 5996 / 2400 / 800 / 240; textures 2048 / 1024 / 768 / 512 pixels square. Source dimensions 1.781 × 1.2 × 1.978 m (X/Y/Z), ground-centered pivot. Scale .65/1.2 preserves legacy rock visual height. Elliptical local-space collider radii .45/.49 world units and height .65 at object scale 1, replacing the previous rectangular footprint while the new asset is loaded. Editor picking uses legacy routines. No light nodes, neutral gray albedo, metallic zero, roughness .95. Baked shading reduced, not guaranteed removed. LOD1 uses more vertices than LOD0 due to per-face UV baking; mobile GPU and actual collision not tested in Safari. All earlier releases retained.
