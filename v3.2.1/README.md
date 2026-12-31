@@ -1,0 +1,3 @@
+# WorldForge 3.2.1 — Slime Trail
+
+Moving slime enemies leave distance-spaced ground patches. Patches shrink during the final 1.4 seconds of a 5-second lifetime. Grounded players touching patches move at 60% normal speed; overlap does not stack, and jumping or leaving the patch removes the effect. Trail does not damage HP. Stationary enemies, knockback, and water do not produce trails. Maximum 96 patches per level, view culling, batched low-detail ground geometry and 2D fallback. Previous combat/Builder modules reused unchanged. Syntax and isolated trail tests passed; visual iPhone/browser gameplay not tested.
