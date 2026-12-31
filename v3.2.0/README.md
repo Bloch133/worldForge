@@ -1,0 +1,3 @@
+# WorldForge 3.2.0
+
+Combat: hammer 2/4, sword 1/2, fists .75/.75, 1.5 s air cooldown. 10 HP, direct weapon slots, existing unlocks and loot. Builder: enemy HP 1–100, damage 0–10, movement speed and attack speed multiplier .25–4. Floating crystals, loot and moving platforms support 0–5 m terrain-relative offsets. Grounded stationary objects align visually with sampled terrain normal; collision footprints and moving actors remain upright/approximate. Existing bridges retain their special alignment. Existing maps default to old enemy damage, attack speed 1 and zero height. Browser testing still required.
