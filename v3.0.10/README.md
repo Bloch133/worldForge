@@ -1,0 +1,5 @@
+# WorldForge 3.0.10 — Bush 103.1
+
+Upload `103-bush.glb` (2,126,380 bytes; SHA-256 bf5e66673262397499d7ef186043c027bbd467f49511dccaa7dc87b041795b39) to `v3.0.10/assets/nature/103-bush.glb`. Default scene shows only LOD 0; all four authored LOD scenes are included. Local picker and legacy fallback available. Previous Oak, Pine and Adventurer use their existing paths.
+
+Triangles 9732 / 3999 / 1200 / 599; textures 2048 / 1024 / 768 / 512 pixels square. Source dimensions 1.253 × 1.2 × 1.429 m (X/Y/Z), ground-centered pivot. The game preserves the existing bush height .65 world units, scale .65/1.2. Bush core collider ellipse (.29,.33 world-unit radii, .52 height at object scale 1) blocks player and enemy movement only when the new GLB is active; attacks are unaffected. Legacy editor picking and fallback behavior remain. No ground or stones; no light nodes; matte material. Color correction reduces but does not guarantee removal of baked shadows. Reprojected LODs may show local texture artifacts, LOD1 has more vertices than LOD0. Visual and performance tests on Safari remain outstanding.
