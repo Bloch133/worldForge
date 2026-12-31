@@ -1,5 +1,7 @@
-# WorldForge 3.0.5 — Two-handed aerial combat
+# WorldForge 3.0.5 — Aerial Combat
 
-Sword plunge and hammer slam are new visual-only overlays on the existing skeleton, with overhead windup, downward strike at existing 42% hit marker, held follow-through and eased release. The second hand is solved against the actual weapon transform via two-link arm IK. Existing +90-degree grip rotation remains unchanged. Normal attacks, gait, player scale, jump physics, damage, cooldowns, world lighting and painted hero shading are reused from 3.0.3/3.0.4. No new GLB required.
+Separate two-handed sword plunge and hammer smash animations for attacks initiated in midair. Weapon aims down near the existing 42% air impact point, holds follow-through, then smoothly releases into normal motion. Two-link arm IK places the support hand on the actual weapon handle. Weapon grip offsets and shaft axis are based on the existing hero and weapon GLB metadata. No extra models, textures or lights. Normal attacks, damage, reach, cooldown, jump physics, collisions, player speed, weapon socket rotation and v3.0.4 materials remain unchanged.
 
-Test notes: sword mesh points along local +Y (tip .847m); hammer head is at +Y .55m. Grip offsets use the existing rig sockets. Air impact still uses legacy timer, not terrain contact. Actual pose reach and left-hand skin deformation need visual testing on Safari; near full arm extension, IK may clamp. No forced downward movement, area damage, particle effects, or camera shake introduced.
+This is visual-only: impact is timed by the existing combat system, not actual ground contact, and there is no forced dive or shockwave. Hand IK clamps to reachable positions; grip alignment, clipping, motion and Safari performance require in-game testing. All prior releases retained.
+
+Active implementation: air-plunge.mjs. The earlier air-strike.mjs draft is unused.
