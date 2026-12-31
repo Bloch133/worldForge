@@ -1,3 +1,24 @@
+# WorldForge 1.9.3.1 — Third Person & Motion 2
+
+- Integrate Motion 2 with three rotating single-hit attack variants; approved idle retained.
+- Close behind-player spawn camera, low pitch, scale-aware zoom, drag orbit and camera-relative controls. Smoothed follow, approximate solid/terrain obstruction and gradual zoom recovery. Restore editor view on return. 2D remains top-down.
+- Independent GitHub Pages version; old v1.9.3 unchanged. Device and visual checks pending.
+
+# WorldForge 1.9.3 — Motion 2 (animation preview)
+
+- Preserve the approved idle clip exactly. Replace walk/run/sprint with baked sagittal two-link foot trajectories, explicit stance and swing phases, counter-swinging arms and chest rotation. No terrain-aware IK.
+- New launch/apex/fall/landing keyframes with coordinated limb poses and 280 ms visual landing. Preview plays a full ballistic-style jump and landing.
+- Rotate through three single-strike upper-body animations (side swing, backhand, overhead) on consecutive successful attack inputs. Damage, cooldown, reach and movement unchanged. Preview supports each strike separately.
+- Animation quality still requires visual validation. Original GLBs and live v1.9.3 remain unchanged.
+
+# WorldForge 1.9.3 — Character Animation Overhaul (development branch)
+
+- Continuous speed-based Idle/Walk/Run blend with shared normalized gait phase and normalized, interruptible layer weights. Rest channels filled from the actual rig so sparse clips do not retain unrelated poses.
+- Separate upper and lower body layers; grounded attack uses the upper layer while legs continue locomotion. Jump/fall, land and build reuse original authored clips and have faster visual transitions. Bounded chest lean follows speed and turning.
+- Standalone `animation-studio.html` for orbit, zoom, playback rate, speed, direction and animation selection. Existing mobile/desktop GLBs, gameplay tuning, save schema and fallback character retained.
+- Runtime-enhanced idle, walk, run, jump, landing, attack and build clips; a separately keyed Fall sequence and derived Sprint clip in the studio. Original GLBs preserved; ?originalClips provides a comparison with the source clips.
+- Sprint is a visual preview only (no new movement control). True terrain foot IK, weapon-specific clips and skin-weight repair remain deferred. Visual and performance validation on actual devices remains pending.
+
 # WorldForge 1.9.3 — Visual Polish
 
 - Adventure (default), Classic and Golden Hour lighting profiles in 3D settings. Refined sky, fog, sun/ambient balance and water tint; generated soft contact shadow in editor or with real shadows disabled. No new asset downloads.

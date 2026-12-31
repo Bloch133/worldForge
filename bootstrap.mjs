@@ -20,6 +20,8 @@ window.WFRuntime=runtime;
 import * as menu from './menu.mjs';
 window.WFMenu=menu;
 window.WFScale=scale;
+import * as camera from './camera.mjs';
+window.WFCamera=camera;
 import * as terrain from './terrain.mjs';
 window.WFTerrain=terrain;
 import * as objects from './objects.mjs';
