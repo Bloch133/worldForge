@@ -1,0 +1,2 @@
+# WorldForge 3.2.1.1 — Slime trail visibility hotfix
+Dedicated unlit, double-sided terrain trail mesh with depth bias, larger high-contrast green patches and no per-patch camera culling (bounded to 96). Retains terrain depth testing and 40% movement reduction, 5-second lifetime. Moving dynamic geometry frustum culling disabled because buffer bounds can become stale. Actual iPhone rendering remains unverified. Debug console: WFSlimeTrailStatus().
