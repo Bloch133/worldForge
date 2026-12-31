@@ -1,0 +1,3 @@
+# WorldForge 3.2.2 — Slime Projectiles & Impacts
+
+Projectiles originate near the animated #201 mouth, use the existing straight 4.2-unit/s trajectory and enemy-configured damage, and remain dodgeable. Larger readable green jelly lobes, bright highlight and a small droplet tail. Player, terrain and obstacle impacts generate seven short-lived cosmetic droplets; ground impacts also produce a shrinking green splat. Impacts do not add damage or slow. Dedicated unlit, depth-tested, batched mesh, maximum 48 shots and 24 impacts, 0.68 s cosmetic lifetime. 2D fallback included. Retains the 3.2.1.1 slime trails, 10 HP, weapon balance and Builder modules. Isolated simulation and syntax tests passed; visual iPhone gameplay not yet verified.
