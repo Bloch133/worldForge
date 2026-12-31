@@ -1,0 +1,72 @@
+// WorldForge #201: four authored LODs, independent masked facial meshes.
+const URL_201=new URL('./assets/enemies/201-slime.glb',import.meta.url).href;
+const LOADER='https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js';
+export const COUNTS=[4342,2314,1098,692];
+export const SLIME_SCALE=.82;
+export const isSlime=o=>o?.obj==='enemy'&&(o.enemy?.type||'slime')==='slime';
+export function selectLevel(distance,scale=1,previous=0,factor=1){
+ const d=distance/Math.max(.25,scale)/Math.max(.6,factor),cuts=[4.5,8,14];
+ let l=Math.min(3,Math.max(0,previous));
+ while(l<3&&d>cuts[l]*1.12)l++;
+ while(l>0&&d<cuts[l-1]*.88)l--;
+ return l;
+}
+export function facePose(now,phase=0,state='patrol',windup=0){
+ const t=((now+phase)%3700+3700)%3700;
+ return {blink:t<130?Math.sin(Math.PI*t/130):0,mouth:state==='windup'?Math.max(0,Math.min(1,windup)):0};
+}
+export function createSlimes(T,scene,profile,onReady){
+ const root=new T.Group();root.name='WorldForge Slime 201';scene.add(root);
+ const live=new Map();let templates=null,state='idle',error='',task=null,items=[],required=false,lodFactor=1;
+ function validate(gltf){
+  if(gltf.scenes.length!==4)throw Error('Slime GLB: expected four LOD scenes');
+  return gltf.scenes.map((s,i)=>{
+   let count=0;const meshes=[];
+   s.traverse(m=>{if(m.isMesh){meshes.push(m);count+=(m.geometry.index?.count||m.geometry.attributes.position.count)/3;}});
+   if(count!==COUNTS[i]||meshes.length!==4)throw Error('Slime LOD '+i+': invalid triangle or mesh count');
+   const body=meshes.find(m=>m.name.startsWith('SlimeBody')),eyes=meshes.filter(m=>m.name.startsWith('Eye_')),mouth=meshes.find(m=>m.name==='Mouth');
+   if(!body||eyes.length!==2||!mouth||[...eyes,mouth].some(m=>m.morphTargetInfluences?.length!==1))throw Error('Slime face morphs missing');
+   const bounds=new T.Box3().setFromObject(body),size=bounds.getSize(new T.Vector3());
+   if(Math.abs(size.y-.72)>.05||Math.abs(bounds.min.y)>.025)throw Error('Slime pivot or height invalid');
+   body.material.transparent=true;body.material.opacity=.75;body.material.depthWrite=false;body.material.depthTest=true;body.material.roughness=.12;body.material.metalness=0;body.material.side=T.FrontSide;
+   for(const m of [...eyes,mouth]){m.material.transparent=false;m.material.opacity=1;m.material.alphaTest=.5;m.material.depthWrite=true;m.material.depthTest=true;m.material.toneMapped=false;}
+   for(const m of meshes){m.castShadow=false;m.receiveShadow=false;}
+   return s;
+  });
+ }
+ function optimizeTextures(scenes){
+  const textures=new Set();for(const s of scenes)s.traverse(m=>{if(m.isMesh&&m.material.map)textures.add(m.material.map);});
+  const limit=profile.safe||profile.low?512:profile.mobile?1024:2048;
+  for(const t of textures){const im=t.image,w=im?.width||0,h=im?.height||0;if(Math.max(w,h)<=limit)continue;
+   const c=document.createElement('canvas'),ratio=limit/Math.max(w,h);c.width=Math.max(1,Math.round(w*ratio));c.height=Math.max(1,Math.round(h*ratio));const ctx=c.getContext('2d');if(!ctx)continue;ctx.drawImage(im,0,0,c.width,c.height);t.image=c;t.needsUpdate=true;
+  }
+ }
+ function prepare(objects){
+  if(!objects.some(isSlime)||templates||task)return;
+  state='loading';
+  task=import(LOADER).then(async({GLTFLoader})=>{
+   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),18000);let buf;
+   try{const response=await fetch(URL_201,{signal:ctrl.signal});if(!response.ok)throw Error('201-slime.glb: HTTP '+response.status);buf=await response.arrayBuffer();}finally{clearTimeout(timer);}
+   const gltf=await new GLTFLoader().parseAsync(buf,new URL('.',URL_201).href);
+   templates=validate(gltf);optimizeTextures(templates);state='ready';window.WFSlime201Status={status:state,counts:COUNTS};onReady();
+  }).catch(err=>{templates=null;state='failed';error=String(err.message||err);window.WFSlime201Status={status:state,error};console.warn('Slime 201 unavailable',err);onReady();});
+ }
+ function begin(objects){required=objects.some(isSlime);prepare(objects);}
+ function end(){required=false;}
+ function status(){return {total:required?1:0,done:required&&['ready','failed'].includes(state)?1:0,failed:required&&state==='failed'?['slime']:[],ready:!required||state==='ready'||state==='failed'};}
+ function setItems(next){items=next;}
+ function update(cam,now,reduce=false){
+  if(!templates){for(const x of live.values())root.remove(x.root);live.clear();return;}
+  const wanted=new Set(items.map(o=>o.id));for(const [id,x] of live)if(!wanted.has(id)){root.remove(x.root);live.delete(id);}
+  for(const o of items){
+   let x=live.get(o.id);
+   if(!x){const group=new T.Group();root.add(group);x={root:group,level:-1,parts:null,phase:[...String(o.id)].reduce((a,c)=>a+c.charCodeAt(0)*137,0)%3700};live.set(o.id,x);}
+   const d=Math.hypot(cam.eye[0]-o.x,cam.eye[1]-o.y,cam.eye[2]-o.z),level=selectLevel(d,o.scale,Math.max(0,x.level),lodFactor);
+   if(level!==x.level){if(x.parts)x.root.remove(x.parts);x.parts=templates[level].clone(true);x.root.add(x.parts);x.level=level;x.face=[];x.parts.traverse(m=>{if(m.isMesh&&m.morphTargetInfluences?.length)x.face.push(m);});}
+   x.root.position.set(o.x,o.y,o.z);x.root.rotation.y=o.rotation*Math.PI/180;x.root.scale.setScalar(o.scale*SLIME_SCALE);
+   const p=facePose(reduce?500:now,x.phase,o.state,o.windup);
+   for(const m of x.face)m.morphTargetInfluences[0]=m.name==='Mouth'?p.mouth:p.blink;
+  }
+ }
+ return {prepare,begin,end,status,setItems,update,has:()=>!!templates,setLODFactor:n=>{lodFactor=n;},diagnostics:()=>({state,error,instances:live.size,levels:[...live.values()].map(x=>x.level)})};
+}
