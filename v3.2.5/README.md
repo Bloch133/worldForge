@@ -1,0 +1,3 @@
+# WorldForge 3.2.5 — Slime Polish & Performance
+
+Green wet jelly body, higher opacity (0.90 with wet rim), shared mobile-friendly material. Independent opaque-color eyes and mouth, no face texture alpha mask; drawn after body, slightly forward, hidden when viewed from behind. Existing face morphs preserved. Terrain trail geometry cached until patch list, quantized fade or detail changes; lower particle sphere tessellation, unlit batches omit normals, optional distant/low-quality tail lobe omitted. Existing projectile, trail, death, audio and combat simulation preserved. GLB HTTP cache reused and unused face texture decoding skipped. Syntax, cache and material configuration tests passed; visual appearance and FPS on iPhone not measured.
