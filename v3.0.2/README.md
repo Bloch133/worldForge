@@ -1,0 +1,5 @@
+# WorldForge 3.0.2 — Run & Combat
+
+Separate walking (65% stance) and running (35% stance) trajectories with actual two-foot flight intervals, longer strides, knee lift, forward torso lean, bent elbows, smooth swing velocity and distance-driven phase. Sword: five variants (both horizontal directions, overhead, rising slash and thrust); hammer: four variants (both directions, overhead and uppercut). Stable per-swing selection, varied finishers, avoids immediate repetition. Damage, range, cooldowns and hit detection unchanged. Weapon local Y rotation stays +90 degrees, and the 3.0.1 material stays unchanged.
+
+Top speed is capped at 3.8 model metres/second scaled to current visual hero size: default scale .5 => 1.636 world units/sec (previous 2.45). This avoids a physically implausible cadence on short legs. Original speed comparison via ?originalSpeed=1. Jump, gravity, collision radius, character height and GLB unchanged. Uses existing v3.0 GLB. No per-foot terrain raycast. Runtime and visual Safari tests pending; mathematical gait and attack sampling checked.
