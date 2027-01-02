@@ -1,0 +1,3 @@
+# WorldForge 3.3.3 — NPC Interaction & Dialogue Optimization
+
+Builds on 3.3.2. Improved NPC proximity, scale-aware range, line-of-sight and terrain checks, target hysteresis, actual patrol position, quest indicators and clearer conversation/quest cards. NPC turns toward the player upon conversation; keyboard number choices and Escape/focus handling. Original branching and reward logic retained. Tests: longer usable range, out of range, wall blocks, terrain blocks, vertical separation, patrolling actual position, stable target, switch when clearly closer, hysteresis, scales. All passed; game and inline script syntax checked. Actual device/browser testing remains pending.
