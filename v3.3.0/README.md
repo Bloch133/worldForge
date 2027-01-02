@@ -1,0 +1,3 @@
+# WorldForge 3.3.0 — Loading Screen System
+
+Based on 3.2.5.1. Uses the existing approved logo and shared blue loading design. Boot starts before app rendering, tracks storage/renderer/game initialization, and reveals the initialized hub after two animation frames. Builder and adventure use the existing level asset status with a final render step; builder can return to the hub and retains fallback graphics. Loading overlay follows fullscreen and blocks game keyboard input. Prior engine and assets are reused. The play entry point and versioned entry point share the same HTML. Browser/device validation is still required.
