@@ -1,0 +1,3 @@
+# WorldForge 3.4.5 — Weather System
+
+Weather selection (clear, cloudy, rain, snow, fog), intensity and signed wind in pre-builder setup and builder world settings. World-owned settings normalized on import/load, persist in save, recovery, undo, snapshots and portals. 3D sky, light and distance fog adjusted without rebuilding terrain; screen-space precipitation bounded to 120 desktop / 64 mobile / 36 low graphics; reduced motion disables moving particles. 2D and legacy get tint/precipitation fallback. Effects are visual only; no physics, audio, snow accumulation, dynamic changes or weather hazards. 18 pure tests passed, engine/game/inline syntax checked; real Safari/GPU behavior and Pages deployment pending.
