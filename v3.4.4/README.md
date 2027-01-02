@@ -1,0 +1,3 @@
+# WorldForge 3.4.4 — Biome & World Setup
+
+New pre-builder setup from Creator Studio, library, builder and Adventure Studio. Name, 23/34.5/46 size, grassland/forest/desert/snow/swamp, flat/hills, optional generated scenery, seed and mission. Terrain generated at selected size using existing editable height and paint maps. Optional assets bounded to 100 and placement checked; no changes to older saved worlds. Metadata survives validation/export. Existing loading screen after generation; studio creation saves linked world and opens builder. Biome preview is illustrative; weather and lighting profiles are not yet biome-specific. 20 pure tests passed with terrain API and mock placement, JS syntax passed; practical Safari and Pages tests pending.
