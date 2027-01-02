@@ -1,0 +1,3 @@
+# WorldForge 3.3.8 — Object Management
+
+Object outliner with search, multi-select in list or canvas while panel is open, saved named groups, group filter, focus, group move/rotate/scale, duplicate and delete. Groups use optional world.objectGroups metadata; older worlds load with no groups. Batch placement checked atomically; each successful mutation is one undo step. Bulk delete blocks linked quest/logic references; duplicates get new IDs and do not duplicate logic connections. Single object selection indicator retained; multi-selection shown in list. Twelve pure tests passed. Browser/device validation pending.
