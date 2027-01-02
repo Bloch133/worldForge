@@ -1,0 +1,90 @@
+import * as slimeRender from '../v3.2.5/slime-render.mjs';
+window.WFSlimeRender=slimeRender;
+import * as slimeAudio from '../v3.2.4/slime-audio.mjs';
+window.WFSlimeAudio=slimeAudio;
+import * as slimeDeath from '../v3.2.3/slime-death.mjs';
+window.WFSlimeDeath=slimeDeath;
+import * as slimeProjectiles from '../v3.2.2/slime-projectiles.mjs';
+window.WFSlimeProjectiles=slimeProjectiles;
+import * as slimeTrail from '../v3.2.1.1/slime-trail.mjs';
+window.WFSlimeTrail=slimeTrail;
+import * as slimeMotion from '../v3.1.2/slime-motion.mjs';
+window.WFSlimeMotion=slimeMotion;
+import * as arsenal from '../v3.0.16/arsenal.mjs';
+window.WFArsenal=arsenal;
+import * as npcTalk from '../v3.3.3/npc-talk.mjs';
+window.WFNpcTalk=npcTalk;
+import * as completion from '../v3.0.15.4/completion.mjs';
+window.WFCompletion=completion;
+import * as surfaceAudio from '../v3.0.15.3/surface-audio.mjs';
+window.WFSurfaceAudio=surfaceAudio;
+import {PROFILE} from '../v2.1.13/asset-profile.mjs';
+window.WFAssetProfile=PROFILE;
+import * as chunks from '../v2.1.13/chunks.mjs';
+window.WFChunks=chunks;
+import * as cpu from '../v2.1.13/cpu-memory.mjs';
+window.WFCPU=cpu;
+import * as adaptive from '../v2.1.13/adaptive.mjs';
+window.WFAdaptive=adaptive;
+import * as mobile from '../v2.1.13/mobile.mjs';
+window.WFMobile=mobile;
+import * as builderNav from '../v3.3.5/builder-navigation.mjs';
+window.WFBuilderNav=builderNav;
+import * as transform from '../v3.3.7/building-tools.mjs';
+import * as objectManager from '../v3.3.8/object-management.mjs';
+import * as terrainTools from '../v3.3.9/terrain-tools.mjs';
+import * as worldTools from './world-creation.mjs';
+window.WFWorldCreationMath=worldTools;
+window.WFTerrainTools=terrainTools;
+window.WFObjectManagerMath=objectManager;
+window.WFBuildingTools=transform;
+import * as monitor from '../v2.1.13/performance-monitor.mjs';
+window.WFMonitor=monitor;
+import * as visibility from '../v2.1.13/visibility.mjs';
+window.WFVisibility=visibility;
+// Load a pinned renderer; old gameplay remains available if the dependency cannot load.
+import {createStorage} from '../v2.1.13/storage.mjs';
+import * as scale from '../v2.1.13/scale.mjs';
+import * as combat from '../v3.2.4/combat.mjs';
+window.WFCombat=combat;
+import * as enemies from '../v3.2.0/enemies.mjs';
+window.WFEnemies=enemies;
+import * as npcs from '../v2.1.13/npcs.mjs';
+window.WFNpcs=npcs;
+import * as quests from '../v2.1.13/quests.mjs';
+window.WFQuests=quests;
+import * as inventory from '../v3.0.16/inventory.mjs';
+window.WFInventory=inventory;
+import * as logic from '../v2.1.13/logic.mjs';
+window.WFLogic=logic;
+import * as adventures from '../v2.1.13/adventures.mjs';
+window.WFAdventures=adventures;
+import * as runtime from '../v3.2.0/runtime.mjs';
+window.WFRuntime=runtime;
+import * as menu from '../v2.1.13/menu.mjs';
+window.WFMenu=menu;
+window.WFScale={...scale,tuning(value){const t=scale.tuning(value);return new URLSearchParams(location.search).has('originalSpeed')?t:{...t,speed:Math.min(t.speed,3.8*t.scale*1.55/1.8)};}};
+import * as camera from '../v2.1.13/camera.mjs';
+window.WFCamera=camera;
+import * as terrain from '../v2.1.13/terrain.mjs';
+window.WFTerrain=terrain;
+import * as objects from '../v3.2.0/objects.mjs';
+import {allObjects} from '../v3.0.11/rock-104.mjs';
+window.WFObjects=allObjects(objects);
+let ls,idb;try{ls=window.localStorage;}catch{}try{idb=window.indexedDB;}catch{}
+window.WFBootStage?.(1,'Åbner lokal lagring…');const bootStatus=document.getElementById('bootError');if(bootStatus)bootStatus.textContent='Åbner lokal lagring…';
+window.WFStorage=await createStorage({idb,ls});window.WFBootStage?.(2,'Indlæser grafikmotor…');if(bootStatus)bootStatus.textContent='Indlæser grafikmotor…';
+const params=new URLSearchParams(location.search);
+if(!params.has('legacy')&&!params.has('2d')){
+  try{
+    let timer;try{const mod=await Promise.race([import('../v3.2.5.1/engine.mjs'),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('3D loader timeout')),9000);})]);window.WFThree=mod;}finally{clearTimeout(timer);}
+  }catch(e){console.warn('Three.js unavailable; using legacy renderer.',e);}
+}
+function load(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('Could not load '+src));document.body.append(s);});}
+try{
+  if(bootStatus)bootStatus.textContent='Klargør spil og styring…';window.WFBootStage?.(3,'Klargør spil, menuer og styring…');await load('../v3.3.10/game.js');
+  if(!window.WFReady)throw Error('Spillet kunne ikke initialiseres. Brug reservegrafik.');window.WFBootComplete?.();
+  try{await load('./online.js');}catch(e){console.warn('Optional online client unavailable; local game remains available.',e);}
+}catch(e){
+  const n=document.getElementById('bootError');if(n)n.textContent=e.message;window.WFBootFail?.(e.message);
+}
