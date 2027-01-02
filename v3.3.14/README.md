@@ -1,0 +1,3 @@
+# WorldForge 3.3.14 — Performance Optimization
+
+Based directly on 3.3.10 as requested; 3.3.11–3.3.13 are not included. Mobile idle builder renders at up to 30 FPS after 1.1 s inactivity (normal target resumes with input); quality mode and gameplay excluded. Mobile auto render budget 1,000,000 pixels, performance budget unchanged 650,000. Dynamic object list cache, fewer stationary builder streaming passes, avoid builder physics calls, avoid redundant paint upload, throttle unchanged world-shape SVG updates. Benchmark reporting includes optimization counters. Fourteen pure logic tests passed; actual FPS and Safari device tests pending.
