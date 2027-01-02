@@ -1,0 +1,3 @@
+# WorldForge 3.3.13 — Save & Test System
+
+Local draft autosave (1s debounce, max 8s between scheduled recovery writes), timestamped recovery status, bounded four restore points (manual and previous saved version on overwrite), restore validates and backs up current world first. Test from builder uses a cloned world and returns to original editor state, suppresses permanent XP, record and bank rewards; normal adventure playback unchanged. Pending object drafts and landscape shapes must be resolved before testing. Existing IndexedDB/local storage and JSON schema retained; no cloud sync. Twelve pure tests passed. Browser/device persistence and game testing pending.
