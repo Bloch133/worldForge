@@ -1,0 +1,3 @@
+# WorldForge 3.3.11 — Dynamic Properties
+
+Built on 3.3.14, preserving its performance changes. Optional per-object editor names, gate/switch channel and default gate state (explicit logic takes priority), platform speed and travel, spring multiplier and trap enable state. Copy/paste same-type settings and reset, edit new-asset templates or selected-object drafts, collapsible inspector sections. Existing enemy/NPC/loot controls retained. Properties persisted via extended object clean/migrate; older worlds retain defaults. Older game versions may discard new properties when resaving. Fourteen pure tests passed. Device testing pending.
