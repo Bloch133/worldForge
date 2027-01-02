@@ -1,0 +1,3 @@
+# WorldForge 3.4.1 — Multi-world Management
+
+Create blank worlds or independent copies directly inside Adventure Studio; both world library and adventure saved in one transaction. Edit, rename, export individual worlds and remove references. Saved and draft adventure references block library deletion. Edit opens saved world or resumes the current matching world; other dirty worlds must be saved first. Save & Studio returns after successful world save. Existing 30-world library and 20-world/adventure limits preserved. Shared names affect all adventures, duplicate creates an independent world. Fourteen pure tests and syntax checks passed; actual Safari and Pages tests pending.
