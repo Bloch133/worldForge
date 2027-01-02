@@ -1,0 +1,3 @@
+# WorldForge 3.4.9 — Quest Chains
+
+NPC missions can require up to two other completed NPC missions within the same world. Locked quests are listed in the journal and NPC dialogue, with prerequisite titles and status. All dependencies must be turned in before automatic unlock. Builder validates missing, disabled and circular prerequisites, and warns before deleting referenced objects. Existing quests default to no dependencies; old run-wide objective progress and reward rules retained. No cross-world quest persistence or multiple missions on one NPC. Startup hotfix 3.4.8.1 retained. 27 automated model/static integration checks and game.js syntax check passed; real Safari and Pages publication not verified.
