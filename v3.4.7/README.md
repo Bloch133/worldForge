@@ -1,0 +1,3 @@
+# WorldForge 3.4.7 — Ambient Sound System
+
+Procedural environmental audio using the existing user-gesture-unlocked Web Audio context. Five biome profiles, intensity-driven rain, wind magnitude, day birds, night insects and swamp frogs; smooth day/night and weather mixing. Global ambient toggle and volume in Settings → Sound; master sound and volume still apply. Builder and play supported. Audio fades on pause, hub, loading and background; no external audio downloads or music. One shared noise buffer, three filtered layers, at most two short animal calls. Legacy worlds use grassland. Sounds are synthesized, not field recordings. 20 profile/mock/integration checks and game.js syntax check passed; real browser audio and Pages deployment not verified.
